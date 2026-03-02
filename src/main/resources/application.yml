@@ -3,9 +3,9 @@ server:
 
 spring:
   datasource:
-    url: jdbc:mysql://localhost:3306/coffeefc_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
-    username:
-    password:
+    url: jdbc:mysql://127.0.0.1:3306/coffeefc_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+    username: root
+    password: 1234567890Nnq@
     driver-class-name: com.mysql.cj.jdbc.Driver
 
   jpa:
@@ -17,11 +17,14 @@ spring:
         dialect: org.hibernate.dialect.MySQLDialect
         format_sql: true
 
+
+
+
   mail:
     host: smtp.gmail.com
     port: 587
-    username: your-gmail@gmail.com       # ? Gmail c?a b?n
-    password: abcdefghijklmnop           # ? App Password 16 ký t? (không có d?u cách)
+    username: your-gmail@gmail.com
+    password: abcdefghijklmnop
     properties:
       mail:
         smtp:
@@ -29,10 +32,11 @@ spring:
           starttls:
             enable: true
 
+
 app:
   jwt:
     secret: "coffeefcsecretkeymusthave256bitsatleastforhs256algorithmtowork!!"
-    access-token-expiration: 3600000     # 1 gi? (ms)
-    refresh-token-expiration: 604800000  # 7 ngày (ms)
+    access-token-expiration: 3600000
+    refresh-token-expiration: 604800000
 
   frontend-url: http://localhost:3000

@@ -31,6 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.HashSet;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -352,14 +353,27 @@ public class AuthServiceImpl implements AuthService {
     // ════════════════════════════════════════════════════════════════
 
     private String generateRefreshToken(User user) {
-        // Mỗi user chỉ có 1 refresh token — xóa cái cũ trước
-        refreshTokenRepository.deleteByUser(user);
-        RefreshToken token = RefreshToken.builder()
-                .user(user)
-                .token(UUID.randomUUID().toString())
-                .expiryDate(Instant.now().plusMillis(refreshTokenExpiration))
-                .build();
-        return refreshTokenRepository.save(token).getToken();
+
+        Optional<RefreshToken> existingToken =
+                refreshTokenRepository.findByUser(user);
+
+        RefreshToken refreshToken;
+
+        if (existingToken.isPresent()) {
+            refreshToken = existingToken.get();
+        } else {
+            refreshToken = new RefreshToken();
+            refreshToken.setUser(user);
+        }
+
+        refreshToken.setToken(UUID.randomUUID().toString());
+        refreshToken.setExpiryDate(
+                Instant.now().plusSeconds(7 * 24 * 60 * 60)
+        );
+
+        refreshTokenRepository.save(refreshToken);
+
+        return refreshToken.getToken();
     }
 
     // Email xác thực tài khoản (tự đăng ký)
