@@ -2,9 +2,12 @@ package org.example.toancoffeeshop.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.example.toancoffeeshop.dto.request.AssignPermissionRequest;
 import org.example.toancoffeeshop.dto.request.AssignRoleRequest;
+import org.example.toancoffeeshop.dto.request.PermissionRequest;
 import org.example.toancoffeeshop.dto.request.RoleRequest;
 import org.example.toancoffeeshop.dto.response.ApiResponse;
+import org.example.toancoffeeshop.dto.response.PermissionResponse;
 import org.example.toancoffeeshop.dto.response.RoleResponse;
 import org.example.toancoffeeshop.dto.response.UserResponse;
 import org.example.toancoffeeshop.service.RoleService;
@@ -21,6 +24,9 @@ public class RoleController {
 
     private final RoleService roleService;
 
+    // ════════════════════════════════════════════════════
+    //  ROLE MANAGEMENT  →  /api/roles
+    // ════════════════════════════════════════════════════
 
     /** POST /api/roles — Tạo role mới */
     @PostMapping("/api/roles")
@@ -60,6 +66,61 @@ public class RoleController {
     public ResponseEntity<ApiResponse<Void>> deleteRole(@PathVariable Long id) {
         roleService.deleteRole(id);
         return ResponseEntity.ok(ApiResponse.success("Xóa role thành công"));
+    }
+
+    /** POST /api/roles/{id}/assign-permissions — Gán permissions cho role */
+    @PostMapping("/api/roles/{id}/assign-permissions")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public ResponseEntity<ApiResponse<RoleResponse>> assignPermissions(
+            @PathVariable Long id,
+            @Valid @RequestBody AssignPermissionRequest request) {
+        return ResponseEntity.ok(
+                ApiResponse.success("Gán permission cho role thành công",
+                        roleService.assignPermissionsToRole(id, request)));
+    }
+
+    // ════════════════════════════════════════════════════
+    //  PERMISSION MANAGEMENT  →  /api/permissions
+    // ════════════════════════════════════════════════════
+
+    /** POST /api/permissions — Tạo permission mới */
+    @PostMapping("/api/permissions")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public ResponseEntity<ApiResponse<PermissionResponse>> createPermission(
+            @Valid @RequestBody PermissionRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Tạo permission thành công", roleService.createPermission(request)));
+    }
+
+    /** GET /api/permissions — Lấy danh sách tất cả permissions */
+    @GetMapping("/api/permissions")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public ResponseEntity<ApiResponse<List<PermissionResponse>>> getAllPermissions() {
+        return ResponseEntity.ok(ApiResponse.success("Danh sách permissions", roleService.getAllPermissions()));
+    }
+
+    /** GET /api/permissions/{id} — Chi tiết permission */
+    @GetMapping("/api/permissions/{id}")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public ResponseEntity<ApiResponse<PermissionResponse>> getPermissionById(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success("Thông tin permission", roleService.getPermissionById(id)));
+    }
+
+    /** PUT /api/permissions/{id} — Cập nhật permission */
+    @PutMapping("/api/permissions/{id}")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public ResponseEntity<ApiResponse<PermissionResponse>> updatePermission(
+            @PathVariable Long id,
+            @Valid @RequestBody PermissionRequest request) {
+        return ResponseEntity.ok(ApiResponse.success("Cập nhật permission thành công", roleService.updatePermission(id, request)));
+    }
+
+    /** DELETE /api/permissions/{id} — Xóa permission */
+    @DeleteMapping("/api/permissions/{id}")
+    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    public ResponseEntity<ApiResponse<Void>> deletePermission(@PathVariable Long id) {
+        roleService.deletePermission(id);
+        return ResponseEntity.ok(ApiResponse.success("Xóa permission thành công"));
     }
 
     // ════════════════════════════════════════════════════

@@ -1,14 +1,19 @@
 package org.example.toancoffeeshop.service.impl;
 
 import lombok.RequiredArgsConstructor;
+import org.example.toancoffeeshop.dto.request.AssignPermissionRequest;
 import org.example.toancoffeeshop.dto.request.AssignRoleRequest;
+import org.example.toancoffeeshop.dto.request.PermissionRequest;
 import org.example.toancoffeeshop.dto.request.RoleRequest;
+import org.example.toancoffeeshop.dto.response.PermissionResponse;
 import org.example.toancoffeeshop.dto.response.RoleResponse;
 import org.example.toancoffeeshop.dto.response.UserResponse;
+import org.example.toancoffeeshop.entity.Permission;
 import org.example.toancoffeeshop.entity.Role;
 import org.example.toancoffeeshop.entity.User;
 import org.example.toancoffeeshop.exception.BadRequestException;
 import org.example.toancoffeeshop.exception.ResourceNotFoundException;
+import org.example.toancoffeeshop.repository.PermissionRepository;
 import org.example.toancoffeeshop.repository.RoleRepository;
 import org.example.toancoffeeshop.repository.UserRepository;
 import org.example.toancoffeeshop.service.RoleService;
@@ -26,6 +31,7 @@ public class RoleServiceImpl implements RoleService {
 
     private final RoleRepository roleRepository;
     private final UserRepository userRepository;
+    private final PermissionRepository permissionRepository;
     private final AuthServiceImpl authService;
 
     // ─────────────────────────────────────────────────────────────
@@ -89,6 +95,80 @@ public class RoleServiceImpl implements RoleService {
         }
 
         roleRepository.delete(role);
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // ASSIGN PERMISSIONS TO ROLE
+    // ─────────────────────────────────────────────────────────────
+
+    @Override
+    @Transactional
+    public RoleResponse assignPermissionsToRole(Long roleId, AssignPermissionRequest request) {
+        Role role = findRoleById(roleId);
+
+        Set<Permission> permissions = new HashSet<>();
+        for (Long permId : request.getPermissionIds()) {
+            permissions.add(permissionRepository.findById(permId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Permission", "id", permId)));
+        }
+
+        role.setPermissions(permissions);
+        return toResponse(roleRepository.save(role));
+    }
+
+    // ─────────────────────────────────────────────────────────────
+    // CRUD PERMISSION
+    // ─────────────────────────────────────────────────────────────
+
+    @Override
+    @Transactional
+    public PermissionResponse createPermission(PermissionRequest request) {
+        String name = request.getName().toUpperCase();
+        if (permissionRepository.existsByName(name)) {
+            throw new BadRequestException("Permission đã tồn tại: " + name);
+        }
+        Permission permission = Permission.builder()
+                .name(name)
+                .description(request.getDescription())
+                .build();
+        return toPermissionResponse(permissionRepository.save(permission));
+    }
+
+    @Override
+    public List<PermissionResponse> getAllPermissions() {
+        return permissionRepository.findAll().stream()
+                .map(this::toPermissionResponse).collect(Collectors.toList());
+    }
+
+    @Override
+    public PermissionResponse getPermissionById(Long id) {
+        return toPermissionResponse(findPermissionById(id));
+    }
+
+    @Override
+    @Transactional
+    public PermissionResponse updatePermission(Long id, PermissionRequest request) {
+        Permission permission = findPermissionById(id);
+        String name = request.getName().toUpperCase();
+
+        if (!permission.getName().equals(name) && permissionRepository.existsByName(name)) {
+            throw new BadRequestException("Tên permission đã tồn tại: " + name);
+        }
+
+        permission.setName(name);
+        permission.setDescription(request.getDescription());
+        return toPermissionResponse(permissionRepository.save(permission));
+    }
+
+    @Override
+    @Transactional
+    public void deletePermission(Long id) {
+        Permission permission = findPermissionById(id);
+        if (permission.getRoles() != null && !permission.getRoles().isEmpty()) {
+            throw new BadRequestException(
+                    "Không thể xóa permission đang được gán cho " + permission.getRoles().size() + " role");
+        }
+        permissionRepository.delete(permission);
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -165,11 +245,31 @@ public class RoleServiceImpl implements RoleService {
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", id));
     }
 
+    private Permission findPermissionById(Long id) {
+        return permissionRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Permission", "id", id));
+    }
+
     private RoleResponse toResponse(Role role) {
+        Set<PermissionResponse> permResponses = null;
+        if (role.getPermissions() != null) {
+            permResponses = role.getPermissions().stream()
+                    .map(this::toPermissionResponse)
+                    .collect(Collectors.toSet());
+        }
         return RoleResponse.builder()
                 .id(role.getId())
                 .name(role.getName())
                 .description(role.getDescription())
+                .permissions(permResponses)
+                .build();
+    }
+
+    private PermissionResponse toPermissionResponse(Permission permission) {
+        return PermissionResponse.builder()
+                .id(permission.getId())
+                .name(permission.getName())
+                .description(permission.getDescription())
                 .build();
     }
 }
