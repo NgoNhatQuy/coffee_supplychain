@@ -23,8 +23,7 @@ public class AuthController {
 
     /**
      * POST /api/auth/register
-     * Body: { fullName, email, password, phone }
-     *
+     * Body: { fullName, email, password, phone
      * Flow: Tạo user (isVerified=false) → gửi email verify → user click link → login được
      */
     @PostMapping("/register")
@@ -67,7 +66,6 @@ public class AuthController {
      * POST /api/auth/admin/create-user
      * Chỉ ROLE_ADMIN mới được gọi
      * Body: { fullName, email, password, phone, address, roleNames: ["ROLE_MANAGER"] }
-     *
      * Khác register:
      *  - isVerified = true ngay (không cần verify email)
      *  - Gán role do admin chỉ định
