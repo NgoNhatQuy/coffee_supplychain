@@ -102,23 +102,25 @@ public class AuthController {
     }
 
     /**
-     * POST /api/auth/logout?refreshToken=xxx
+     * POST /api/auth/logout
+     * Body: { refreshToken }
      * Xóa refresh token → đăng xuất
      */
     @PostMapping("/logout")
-    public ResponseEntity<ApiResponse<Void>> logout(@RequestParam String refreshToken) {
-        authService.logout(refreshToken);
+    public ResponseEntity<ApiResponse<Void>> logout(@Valid @RequestBody LogoutRequest request) {
+        authService.logout(request.getRefreshToken());
         return ResponseEntity.ok(ApiResponse.success("Đăng xuất thành công"));
     }
 
     /**
-     * POST /api/auth/refresh-token?refreshToken=xxx
+     * POST /api/auth/refresh-token
+     * Body: { refreshToken }
      * Lấy access token mới (khi access token hết hạn)
      */
     @PostMapping("/refresh-token")
-    public ResponseEntity<ApiResponse<AuthResponse>> refreshToken(@RequestParam String refreshToken) {
+    public ResponseEntity<ApiResponse<AuthResponse>> refreshToken(@Valid @RequestBody RefreshTokenRequest request) {
         return ResponseEntity.ok(
-                ApiResponse.success("Cấp token mới thành công", authService.refreshToken(refreshToken)));
+                ApiResponse.success("Cấp token mới thành công", authService.refreshToken(request.getRefreshToken())));
     }
 
     // ════════════════════════════════════════════════════
