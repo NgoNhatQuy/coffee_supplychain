@@ -1,57 +1,66 @@
-import { useState } from 'react';
-import { Container, Navbar, Nav, NavDropdown } from 'react-bootstrap';
-import '../Style/Header.css';
+import { useState } from 'react'
+import { Container, Nav, Navbar } from 'react-bootstrap'
+import { Link, useNavigate } from 'react-router-dom'
 
-const Header = () => {
-  const [showDrink, setShowDrink] = useState(false);
+const AUTH_STORAGE_KEY = 'coffeefc_auth'
+
+function getAuth() {
+  const raw = localStorage.getItem(AUTH_STORAGE_KEY) || sessionStorage.getItem(AUTH_STORAGE_KEY)
+  if (!raw) return null
+  try {
+    const parsed = JSON.parse(raw)
+    return parsed?.accessToken ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+function Header() {
+  const navigate = useNavigate()
+  const [authData] = useState(getAuth)
+
+  const roles = authData?.user?.roles || []
+  const isAdmin = Array.isArray(roles) && roles.includes('ROLE_ADMIN')
+
+  const handleLogout = () => {
+    localStorage.removeItem(AUTH_STORAGE_KEY)
+    sessionStorage.removeItem(AUTH_STORAGE_KEY)
+    navigate('/login')
+  }
 
   return (
-    <Navbar className="Navbar" expand="lg" collapseOnSelect>
+    <Navbar bg="dark" variant="dark" expand="lg">
       <Container>
-        <Navbar.Brand href="#home" className="BrandWrap">
-          <img
-            src="/ToanCoffeeShop.png"
-            className="d-inline-block align-top Logo"
-            alt="Logo"
-          />
-          <span className="BrandText">Toan CoffeeShop</span>
+        <Navbar.Brand as={Link} to="/">
+          CoffeeFC
         </Navbar.Brand>
-        <Navbar.Toggle aria-controls="basic-navbar-nav" />
-        <Navbar.Collapse id="basic-navbar-nav">
-          <Nav className="me-auto NavMain">
-            <Nav.Link href="#home" className="NavLinkItem">Home</Nav.Link>
-
-            <NavDropdown
-              title="Drink"
-              id="basic-nav-dropdown"
-              className="DrinkDropdown"
-              show={showDrink}
-              onMouseEnter={() => setShowDrink(true)}
-              onMouseLeave={() => setShowDrink(false)}
-              onToggle={(nextShow, meta) => {
-                if (meta.source !== 'select') {
-                  setShowDrink(nextShow);
-                }
-              }}
-            >
-              <NavDropdown.Item href="#coffee" className="DropdownItem">
-                Coffee
-              </NavDropdown.Item>
-
-              <NavDropdown.Item href="#tea" className="DropdownItem">
-                Tea
-              </NavDropdown.Item>
-
-              <NavDropdown.Item href="#juice" className="DropdownItem">
-                Juice
-              </NavDropdown.Item>
-            </NavDropdown>
+        <Navbar.Toggle aria-controls="main-navbar" />
+        <Navbar.Collapse id="main-navbar">
+          <Nav className="ms-auto">
+            {isAdmin && (
+              <>
+                <Nav.Link as={Link} to="/admin/users">
+                  Quản lý Users
+                </Nav.Link>
+                <Nav.Link as={Link} to="/admin/permissions">
+                  Quản lý Permissions
+                </Nav.Link>
+              </>
+            )}
+            {authData ? (
+              <Nav.Link as="button" className="btn btn-link nav-link" onClick={handleLogout}>
+                Đăng xuất
+              </Nav.Link>
+            ) : (
+              <Nav.Link as={Link} to="/login">
+                Đăng nhập
+              </Nav.Link>
+            )}
           </Nav>
         </Navbar.Collapse>
-        <Navbar.Brand href="#auth">Login</Navbar.Brand>
       </Container>
     </Navbar>
-  );
-};
+  )
+}
 
-export default Header;
+export default Header

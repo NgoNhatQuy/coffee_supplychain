@@ -1,0 +1,17 @@
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.main-content {
+  flex: 1;
+}
+
+.app-footer {
+  background: #1f1f1f;
+  color: #f7f7f7;
+  text-align: center;
+  padding: 0.85rem 1rem;
+  font-size: 0.9rem;
+}
