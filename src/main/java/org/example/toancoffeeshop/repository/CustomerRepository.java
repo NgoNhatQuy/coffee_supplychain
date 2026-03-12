@@ -14,6 +14,8 @@ import java.util.Optional;
 @Repository
 public interface CustomerRepository extends JpaRepository<Customer, Long> {
 
+    Optional<Customer> findByUserId(Long userId);
+
     boolean existsByEmail(String email);
     boolean existsByPhone(String phone);
     Optional<Customer> findByEmail(String email);
@@ -38,7 +40,7 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
             @Param("segmentId") Long segmentId,
             Pageable pageable);
 
-    // Đếm customer theo tier (dùng cho thống kê segment)
+    // Đếm customer theo tier
     @Query("SELECT COUNT(c) FROM Customer c JOIN c.loyaltyAccount la WHERE la.tier = :tier AND c.isActive = true")
     long countByTier(@Param("tier") LoyaltyTier tier);
 }

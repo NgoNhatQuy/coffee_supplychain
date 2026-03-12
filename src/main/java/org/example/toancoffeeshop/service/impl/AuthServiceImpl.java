@@ -5,12 +5,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.example.toancoffeeshop.dto.request.*;
 import org.example.toancoffeeshop.dto.response.AuthResponse;
 import org.example.toancoffeeshop.dto.response.UserResponse;
+import org.example.toancoffeeshop.entity.Customer;
 import org.example.toancoffeeshop.entity.RefreshToken;
 import org.example.toancoffeeshop.entity.Role;
 import org.example.toancoffeeshop.entity.User;
 import org.example.toancoffeeshop.exception.BadRequestException;
 import org.example.toancoffeeshop.exception.ResourceNotFoundException;
 import org.example.toancoffeeshop.exception.UnauthorizedException;
+import org.example.toancoffeeshop.repository.CustomerRepository;
 import org.example.toancoffeeshop.repository.RefreshTokenRepository;
 import org.example.toancoffeeshop.repository.RoleRepository;
 import org.example.toancoffeeshop.repository.UserRepository;
@@ -42,6 +44,7 @@ import java.util.stream.Collectors;
 public class AuthServiceImpl implements AuthService {
 
     private final UserRepository        userRepository;
+    private final CustomerRepository    customerRepository; // Thêm CustomerRepository
     private final RoleRepository        roleRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder       passwordEncoder;
@@ -56,6 +59,9 @@ public class AuthServiceImpl implements AuthService {
     @Value("${app.frontend-url}")
     private String frontendUrl;
 
+    // ════════════════════════════════════════════════════════════════
+    //  ĐĂNG KÝ TÀI KHOẢN
+    // ════════════════════════════════════════════════════════════════
     @Override
     @Transactional
     public UserResponse register(RegisterRequest request) {
@@ -83,30 +89,40 @@ public class AuthServiceImpl implements AuthService {
         // 5. Tạo token xác thực
         String verifyToken = UUID.randomUUID().toString();
 
-        // 6. Tạo người dùng
+        // 6. Tạo người dùng (Chỉ chứa thông tin xác thực)
         User user = User.builder()
                 .email(request.getEmail().trim())
                 .password(passwordEncoder.encode(request.getPassword()))
                 .fullName(request.getFullName().trim())
-                .phone(request.getPhone())
                 .roles(Set.of(roleUser))
                 .isActive(true)
                 .isVerified(false)
                 .emailVerificationToken(verifyToken)
                 .build();
 
-        User saved = userRepository.save(user);
+        User savedUser = userRepository.save(user);
 
-        // 7. Gửi email xác thực
-        sendVerificationEmail(saved.getEmail(), verifyToken);
+        // 7. Tạo hồ sơ Khách hàng (Customer) gắn với User vừa tạo
+        Customer customer = Customer.builder()
+                .user(savedUser)
+                .email(savedUser.getEmail())
+                .fullName(savedUser.getFullName())
+                .phone(request.getPhone()) // Lưu số điện thoại vào bảng Customer
+                .isActive(true)
+                .build();
 
-        log.info("[ĐĂNG KÝ THÀNH CÔNG] {}", saved.getEmail());
+        Customer savedCustomer = customerRepository.save(customer);
 
-        return toUserResponse(saved);
+        // 8. Gửi email xác thực
+        sendVerificationEmail(savedUser.getEmail(), verifyToken);
+
+        log.info("[ĐĂNG KÝ THÀNH CÔNG] {}", savedUser.getEmail());
+
+        return toUserResponse(savedUser, savedCustomer);
     }
 
     // ════════════════════════════════════════════════════════════════
-    //  QUẢN TRỊ VIÊN TẠO NGƯỜI DÙNG — Admin tạo (isVerified=true, gán role luôn)
+    //  QUẢN TRỊ VIÊN TẠO NGƯỜI DÙNG
     // ════════════════════════════════════════════════════════════════
     @Override
     @Transactional
@@ -134,21 +150,32 @@ public class AuthServiceImpl implements AuthService {
                 .email(request.getEmail())
                 .password(passwordEncoder.encode(request.getPassword()))
                 .fullName(request.getFullName())
-                .phone(request.getPhone())
-                .address(request.getAddress())
                 .roles(roles)
                 .isActive(true)
                 .isVerified(true)
                 .emailVerificationToken(null)
                 .build();
 
-        User saved = userRepository.save(user);
+        User savedUser = userRepository.save(user);
 
-        // 4. Gửi email thông báo tài khoản đã được tạo
-        sendAccountCreatedEmail(saved.getEmail(), request.getPassword());
+        // 4. Tạo hồ sơ Customer để lưu thông tin liên hệ / giao hàng
+        Customer customer = Customer.builder()
+                .user(savedUser)
+                .email(savedUser.getEmail())
+                .fullName(savedUser.getFullName())
+                .phone(request.getPhone())
+                .address(request.getAddress()) // Địa chỉ lưu ở Customer
+                .isActive(true)
+                .build();
 
-        log.info("[QUẢN TRỊ VIÊN TẠO NGƯỜI DÙNG] Email: {} — Quyền: {}", saved.getEmail(), request.getRoleNames());
-        return toUserResponse(saved);
+        Customer savedCustomer = customerRepository.save(customer);
+
+        // 5. Gửi email thông báo tài khoản đã được tạo
+        sendAccountCreatedEmail(savedUser.getEmail(), request.getPassword());
+
+        log.info("[QUẢN TRỊ VIÊN TẠO NGƯỜI DÙNG] Email: {} — Quyền: {}", savedUser.getEmail(), request.getRoleNames());
+
+        return toUserResponse(savedUser, savedCustomer);
     }
 
     // ════════════════════════════════════════════════════════════════
@@ -220,11 +247,15 @@ public class AuthServiceImpl implements AuthService {
         String accessToken  = jwtUtil.generateAccessToken(userDetails);
         String refreshToken = generateRefreshToken(user);
 
+        // 6. Lấy thông tin Customer (nếu có) để trả về cùng lúc
+        Customer customer = customerRepository.findByUserId(user.getId()).orElse(null);
+
         log.info("[ĐĂNG NHẬP] Đăng nhập thành công: {}", request.getEmail());
+
         return AuthResponse.builder()
                 .accessToken(accessToken)
                 .refreshToken(refreshToken)
-                .user(toUserResponse(user))
+                .user(toUserResponse(user, customer))
                 .build();
     }
 
@@ -260,10 +291,12 @@ public class AuthServiceImpl implements AuthService {
         String newAccessToken  = jwtUtil.generateAccessToken(userDetails);
         String newRefreshToken = generateRefreshToken(user);
 
+        Customer customer = customerRepository.findByUserId(user.getId()).orElse(null);
+
         return AuthResponse.builder()
                 .accessToken(newAccessToken)
                 .refreshToken(newRefreshToken)
-                .user(toUserResponse(user))
+                .user(toUserResponse(user, customer))
                 .build();
     }
 
@@ -274,38 +307,30 @@ public class AuthServiceImpl implements AuthService {
     @Transactional
     public void changePassword(String email, ChangePasswordRequest request) {
 
-        // 1. Xác nhận mật khẩu mới
         if (!request.getNewPassword().equals(request.getConfirmPassword())) {
             throw new BadRequestException("Mật khẩu xác nhận không khớp");
         }
 
-        // 2. Không được trùng mật khẩu cũ
         if (request.getNewPassword().equals(request.getCurrentPassword())) {
             throw new BadRequestException("Mật khẩu mới phải khác mật khẩu hiện tại");
         }
 
-        // 3. Chính sách mật khẩu
         if (!isValidPassword(request.getNewPassword())) {
             throw new BadRequestException(
                     "Mật khẩu phải từ 8-50 ký tự, bao gồm chữ hoa, chữ thường, số và ký tự đặc biệt");
         }
 
-        // 4. Lấy người dùng
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("Người dùng", "email", email));
 
-        // 5. Kiểm tra mật khẩu hiện tại
         if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
             throw new BadRequestException("Mật khẩu hiện tại không đúng");
         }
 
-        // 6. Đặt mật khẩu mới
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(user);
 
-        // 7. Buộc đăng xuất tất cả các thiết bị (xóa token)
         refreshTokenRepository.deleteByUser(user);
-
         log.info("[ĐỔI MẬT KHẨU THÀNH CÔNG] {}", email);
     }
 
@@ -317,32 +342,38 @@ public class AuthServiceImpl implements AuthService {
     public UserResponse updateAccount(String email, UpdateAccountRequest request) {
 
         User user = userRepository.findByEmail(email)
-                .orElseThrow(() ->
-                        new ResourceNotFoundException("User", "email", email));
+                .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
 
+        Customer customer = customerRepository.findByUserId(user.getId()).orElse(null);
+
+        // Cập nhật User
         if (request.getFullName() != null) {
             user.setFullName(request.getFullName());
+            if (customer != null) customer.setFullName(request.getFullName()); // Đồng bộ tên
         }
-
-        if (request.getPhone() != null) {
-            user.setPhone(request.getPhone());
-        }
-
         if (request.getAvatarUrl() != null) {
             user.setAvatarUrl(request.getAvatarUrl());
         }
 
-        if (request.getAddress() != null) {
-            user.setAddress(request.getAddress());
+        // Cập nhật Customer
+        if (customer != null) {
+            if (request.getPhone() != null) {
+                customer.setPhone(request.getPhone());
+            }
+            if (request.getAddress() != null) {
+                customer.setAddress(request.getAddress());
+            }
+            customerRepository.save(customer);
         }
 
         user.setUpdatedAt(LocalDateTime.now());
+        User savedUser = userRepository.save(user);
 
-        return toUserResponse(userRepository.save(user));
+        return toUserResponse(savedUser, customer);
     }
 
     // ════════════════════════════════════════════════════════════════
-    //  QUÊN MẬT KHẨU
+    //  QUÊN MẬT KHẨU & ĐẶT LẠI MẬT KHẨU
     // ════════════════════════════════════════════════════════════════
     @Override
     @Transactional
@@ -360,48 +391,35 @@ public class AuthServiceImpl implements AuthService {
         log.info("[QUÊN MẬT KHẨU] Gửi email đặt lại: {}", request.getEmail());
     }
 
-    // ════════════════════════════════════════════════════════════════
-    //  ĐẶT LẠI MẬT KHẨU
-    // ════════════════════════════════════════════════════════════════
     @Override
     @Transactional
     public void resetPassword(ResetPasswordRequest request) {
 
-        // 1. Kiểm tra confirm password
         if (!request.getNewPassword().equals(request.getConfirmPassword())) {
             throw new BadRequestException("Mật khẩu mới và xác nhận không khớp");
         }
 
-        // 2. Kiểm tra format mật khẩu
         if (!isValidPassword(request.getNewPassword())) {
             throw new BadRequestException(
                     "Mật khẩu phải từ 8-50 ký tự, bao gồm chữ hoa, chữ thường, số và ký tự đặc biệt");
         }
 
-        // 3. Kiểm tra token
         User user = userRepository.findByResetPasswordToken(request.getToken())
                 .orElseThrow(() -> new BadRequestException("Link đặt lại mật khẩu không hợp lệ"));
 
-        // 4. Kiểm tra token đã dùng chưa
         if (user.getResetPasswordExpiry() == null) {
             throw new BadRequestException("Link đặt lại mật khẩu đã được sử dụng");
         }
 
-        // 5. Kiểm tra token hết hạn
         if (user.getResetPasswordExpiry().isBefore(LocalDateTime.now())) {
             throw new BadRequestException("Link đặt lại mật khẩu đã hết hạn. Vui lòng yêu cầu lại.");
         }
 
-        // 6. Cập nhật mật khẩu
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
-
-        // 7. Token chỉ dùng 1 lần
         user.setResetPasswordToken(null);
         user.setResetPasswordExpiry(null);
 
         userRepository.save(user);
-
-        // 8. Logout tất cả thiết bị
         refreshTokenRepository.deleteByUser(user);
 
         log.info("[RESET PASSWORD] Đặt lại mật khẩu thành công: {}", user.getEmail());
@@ -412,10 +430,7 @@ public class AuthServiceImpl implements AuthService {
     // ════════════════════════════════════════════════════════════════
 
     private String generateRefreshToken(User user) {
-
-        Optional<RefreshToken> existingToken =
-                refreshTokenRepository.findByUser(user);
-
+        Optional<RefreshToken> existingToken = refreshTokenRepository.findByUser(user);
         RefreshToken refreshToken;
 
         if (existingToken.isPresent()) {
@@ -426,16 +441,31 @@ public class AuthServiceImpl implements AuthService {
         }
 
         refreshToken.setToken(UUID.randomUUID().toString());
-        refreshToken.setExpiryDate(
-                Instant.now().plusSeconds(7 * 24 * 60 * 60)
-        );
-
+        refreshToken.setExpiryDate(Instant.now().plusSeconds(7 * 24 * 60 * 60)); // 7 ngày
         refreshTokenRepository.save(refreshToken);
 
         return refreshToken.getToken();
     }
 
-    // Email xác thực tài khoản (tự đăng ký)
+    // 🌟 Hàm gộp dữ liệu từ User và Customer để trả về
+    public UserResponse toUserResponse(User user, Customer customer) {
+        return UserResponse.builder()
+                .id(user.getId())
+                .email(user.getEmail())
+                .fullName(user.getFullName())
+                .phone(customer != null ? customer.getPhone() : null)     // Lấy từ Customer
+                .address(customer != null ? customer.getAddress() : null) // Lấy từ Customer
+                .isActive(user.getIsActive())
+                .isVerified(user.getIsVerified())
+                .roles(user.getRoles() == null ? Set.of() :
+                        user.getRoles().stream()
+                                .map(Role::getName)
+                                .collect(Collectors.toSet()))
+                .createdAt(user.getCreatedAt())
+                .updatedAt(user.getUpdatedAt())
+                .build();
+    }
+
     private void sendVerificationEmail(String email, String token) {
         String link = frontendUrl + "/verify-email?token=" + token;
         SimpleMailMessage msg = new SimpleMailMessage();
@@ -452,7 +482,6 @@ public class AuthServiceImpl implements AuthService {
         );
         mailSender.send(msg);
     }
-
 
     private void sendAccountCreatedEmail(String email, String rawPassword) {
         SimpleMailMessage msg = new SimpleMailMessage();
@@ -484,24 +513,6 @@ public class AuthServiceImpl implements AuthService {
                         "CoffeeFC Team"
         );
         mailSender.send(msg);
-    }
-
-    public UserResponse toUserResponse(User user) {
-        return UserResponse.builder()
-                .id(user.getId())
-                .email(user.getEmail())
-                .fullName(user.getFullName())
-                .phone(user.getPhone())
-                .address(user.getAddress())
-                .isActive(user.getIsActive())
-                .isVerified(user.getIsVerified())
-                .roles(user.getRoles() == null ? Set.of() :
-                        user.getRoles().stream()
-                                .map(Role::getName)
-                                .collect(Collectors.toSet()))
-                .createdAt(user.getCreatedAt())
-                .updatedAt(user.getUpdatedAt())
-                .build();
     }
 
     private boolean isValidPassword(String password) {

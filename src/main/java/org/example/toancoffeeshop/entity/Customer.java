@@ -24,6 +24,12 @@ public class Customer {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // 🌟 THÊM LIÊN KẾT: Khóa ngoại liên kết với bảng User.
+    // Có thể null trong trường hợp đây là "Khách vãng lai" (chưa tạo tài khoản app).
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", unique = true)
+    private User user;
+
     @Column(name = "full_name", nullable = false, length = 100)
     private String fullName;
 
@@ -58,9 +64,9 @@ public class Customer {
     // Segments thủ công
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
-        name = "customer_segment_mapping",
-        joinColumns = @JoinColumn(name = "customer_id"),
-        inverseJoinColumns = @JoinColumn(name = "segment_id")
+            name = "customer_segment_mapping",
+            joinColumns = @JoinColumn(name = "customer_id"),
+            inverseJoinColumns = @JoinColumn(name = "segment_id")
     )
     private Set<Segment> segments = new HashSet<>();
 
