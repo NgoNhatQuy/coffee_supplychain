@@ -19,10 +19,7 @@ import org.example.toancoffeeshop.enums.OrderStatus;
 import org.example.toancoffeeshop.enums.SegmentType;
 import org.example.toancoffeeshop.exception.BadRequestException;
 import org.example.toancoffeeshop.exception.ResourceNotFoundException;
-import org.example.toancoffeeshop.repository.CustomerOrderRepository;
-import org.example.toancoffeeshop.repository.CustomerRepository;
-import org.example.toancoffeeshop.repository.LoyaltyAccountRepository;
-import org.example.toancoffeeshop.repository.SegmentRepository;
+import org.example.toancoffeeshop.repository.*;
 import org.example.toancoffeeshop.service.CustomerService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -40,6 +37,7 @@ public class CustomerServiceImpl implements CustomerService {
     private final LoyaltyAccountRepository loyaltyAccountRepository;
     private final CustomerOrderRepository orderRepository;
     private final SegmentRepository segmentRepository;
+    private final UserRepository userRepository;
 
     // ════════════════════════════════════════════════════════════════
     //  TẠO CUSTOMER
@@ -99,21 +97,39 @@ public class CustomerServiceImpl implements CustomerService {
     public CustomerResponse updateCustomer(Long id, UpdateCustomerRequest request) {
         Customer customer = findCustomer(id);
 
-        // Validate email/phone không trùng với customer khác
-        if (request.getEmail() != null
-                && !request.getEmail().equals(customer.getEmail())
-                && customerRepository.existsByEmail(request.getEmail())) {
-            throw new BadRequestException("Email đã được sử dụng: " + request.getEmail());
-        }
-        if (request.getPhone() != null
-                && !request.getPhone().equals(customer.getPhone())
-                && customerRepository.existsByPhone(request.getPhone())) {
-            throw new BadRequestException("Số điện thoại đã được sử dụng: " + request.getPhone());
+        // Validate email không trùng
+        if (request.getEmail() != null && !request.getEmail().equals(customer.getEmail())) {
+            if (customerRepository.existsByEmail(request.getEmail())) {
+                throw new BadRequestException("Email đã được sử dụng ở hồ sơ khách hàng khác");
+            }
+            // Nếu customer này có tài khoản User, phải check xem email mới có bị trùng ở bảng User không
+            if (customer.getUser() != null && userRepository.existsByEmail(request.getEmail())) {
+                throw new BadRequestException("Email này đã được dùng cho một tài khoản đăng nhập khác");
+            }
         }
 
-        if (request.getFullName()    != null) customer.setFullName(request.getFullName());
-        if (request.getEmail()       != null) customer.setEmail(request.getEmail());
-        if (request.getPhone()       != null) customer.setPhone(request.getPhone());
+        // Validate phone không trùng
+        if (request.getPhone() != null && !request.getPhone().equals(customer.getPhone())) {
+            if (customerRepository.existsByPhone(request.getPhone())) {
+                throw new BadRequestException("Số điện thoại đã được sử dụng ở hồ sơ khách hàng khác");
+            }
+        }
+
+        // 🌟 Cập nhật thông tin và ĐỒNG BỘ sang User (nếu có)
+        if (request.getFullName() != null) {
+            customer.setFullName(request.getFullName());
+            if (customer.getUser() != null) customer.getUser().setFullName(request.getFullName());
+        }
+
+        if (request.getEmail() != null) {
+            customer.setEmail(request.getEmail());
+            if (customer.getUser() != null) customer.getUser().setEmail(request.getEmail());
+        }
+
+        if (request.getPhone() != null) {
+            customer.setPhone(request.getPhone());
+        }
+
         if (request.getAddress()     != null) customer.setAddress(request.getAddress());
         if (request.getDateOfBirth() != null) customer.setDateOfBirth(request.getDateOfBirth());
         if (request.getGender()      != null) customer.setGender(request.getGender());

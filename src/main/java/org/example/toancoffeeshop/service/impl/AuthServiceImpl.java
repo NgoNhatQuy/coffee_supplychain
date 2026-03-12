@@ -447,7 +447,6 @@ public class AuthServiceImpl implements AuthService {
         return refreshToken.getToken();
     }
 
-    // 🌟 Hàm gộp dữ liệu từ User và Customer để trả về
     public UserResponse toUserResponse(User user, Customer customer) {
         return UserResponse.builder()
                 .id(user.getId())
@@ -464,6 +463,14 @@ public class AuthServiceImpl implements AuthService {
                 .createdAt(user.getCreatedAt())
                 .updatedAt(user.getUpdatedAt())
                 .build();
+    }
+
+    public UserResponse toUserResponse(User user) {
+        Customer customer = null;
+        if (user.getId() != null) {
+            customer = customerRepository.findByUserId(user.getId()).orElse(null);
+        }
+        return toUserResponse(user, customer);
     }
 
     private void sendVerificationEmail(String email, String token) {
