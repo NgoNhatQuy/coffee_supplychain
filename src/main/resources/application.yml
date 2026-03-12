@@ -7,7 +7,7 @@ spring:
     url: jdbc:mysql://localhost:3306/coffeefc_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
 
     username: root
-    password: root
+    password: 123456
     driver-class-name: com.mysql.cj.jdbc.Driver
 
   jpa:
@@ -25,8 +25,8 @@ spring:
   mail:
     host: smtp.gmail.com
     port: 587
-    username: your-gmail@gmail.com
-    password: abcdefghijklmnop
+    username: quynn.ce190984@gmail.com
+    password: dpfo oode duvl qemh
     properties:
       mail:
         smtp:

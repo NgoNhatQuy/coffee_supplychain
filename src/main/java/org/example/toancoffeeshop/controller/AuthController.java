@@ -31,8 +31,10 @@ public class AuthController {
             @Valid @RequestBody RegisterRequest request) {
 
         UserResponse response = authService.register(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(
-                ApiResponse.success(
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(ApiResponse.success(
                         "Đăng ký thành công! Vui lòng kiểm tra email để xác thực tài khoản.",
                         response));
     }

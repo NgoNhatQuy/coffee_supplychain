@@ -11,8 +11,10 @@ import java.util.Set;
 
 @Entity
 @Table(name = "users")
-@Getter @Setter
-@NoArgsConstructor @AllArgsConstructor
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
 @Builder
 @EntityListeners(AuditingEntityListener.class)
 public class User {
@@ -30,11 +32,13 @@ public class User {
     @Column(name = "full_name", length = 100)
     private String fullName;
 
-    @Column(name = "phone", length = 20)
+    @Column(name = "phone", length = 20, unique = true)
     private String phone;
-
     @Column(name = "address", length = 255)
     private String address;
+
+    @Column(name = "avatar_url", length = 500)
+    private String avatarUrl;
 
     // false = tài khoản bị khóa bởi admin
     @Builder.Default

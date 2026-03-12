@@ -1,57 +1,48 @@
-import { useState } from 'react';
-import { Container, Navbar, Nav, NavDropdown } from 'react-bootstrap';
-import '../Style/Header.css';
+import { Container, Nav, Navbar, NavDropdown } from 'react-bootstrap'
+import { Link } from 'react-router-dom'
+import { getAuth } from '../services/authStorage'
 
-const Header = () => {
-  const [showDrink, setShowDrink] = useState(false);
+function Header() {
+  const auth = getAuth()
+  const roles = auth?.user?.roles || []
+  const isAdmin = roles.includes('ROLE_ADMIN')
 
   return (
-    <Navbar className="Navbar" expand="lg" collapseOnSelect>
+    <Navbar bg="dark" variant="dark" expand="lg">
       <Container>
-        <Navbar.Brand href="#home" className="BrandWrap">
-          <img
-            src="/ToanCoffeeShop.png"
-            className="d-inline-block align-top Logo"
-            alt="Logo"
-          />
-          <span className="BrandText">Toan CoffeeShop</span>
+        <Navbar.Brand as={Link} to="/">
+          CoffeeFC
         </Navbar.Brand>
-        <Navbar.Toggle aria-controls="basic-navbar-nav" />
-        <Navbar.Collapse id="basic-navbar-nav">
-          <Nav className="me-auto NavMain">
-            <Nav.Link href="#home" className="NavLinkItem">Home</Nav.Link>
-
-            <NavDropdown
-              title="Drink"
-              id="basic-nav-dropdown"
-              className="DrinkDropdown"
-              show={showDrink}
-              onMouseEnter={() => setShowDrink(true)}
-              onMouseLeave={() => setShowDrink(false)}
-              onToggle={(nextShow, meta) => {
-                if (meta.source !== 'select') {
-                  setShowDrink(nextShow);
-                }
-              }}
-            >
-              <NavDropdown.Item href="#coffee" className="DropdownItem">
-                Coffee
-              </NavDropdown.Item>
-
-              <NavDropdown.Item href="#tea" className="DropdownItem">
-                Tea
-              </NavDropdown.Item>
-
-              <NavDropdown.Item href="#juice" className="DropdownItem">
-                Juice
-              </NavDropdown.Item>
-            </NavDropdown>
+        <Navbar.Toggle aria-controls="main-navbar" />
+        <Navbar.Collapse id="main-navbar">
+          <Nav className="me-auto">
+            {auth && (
+              <Nav.Link as={Link} to="/">Trang chủ</Nav.Link>
+            )}
+            {isAdmin && (
+              <>
+                <Nav.Link as={Link} to="/admin/users">Quản lý User</Nav.Link>
+                <Nav.Link as={Link} to="/admin/roles">Vai trò & Phân quyền</Nav.Link>
+              </>
+            )}
+          </Nav>
+          <Nav>
+            {auth ? (
+              <NavDropdown title={auth.user?.fullName || auth.user?.email || 'Tài khoản'} align="end">
+                <NavDropdown.Item as={Link} to="/profile">Cài đặt tài khoản</NavDropdown.Item>
+                <NavDropdown.Divider />
+                <NavDropdown.Item as={Link} to="/">Trang chủ</NavDropdown.Item>
+              </NavDropdown>
+            ) : (
+              <Nav.Link as={Link} to="/login">
+                Đăng nhập
+              </Nav.Link>
+            )}
           </Nav>
         </Navbar.Collapse>
-        <Navbar.Brand href="#auth">Login</Navbar.Brand>
       </Container>
     </Navbar>
-  );
-};
+  )
+}
 
-export default Header;
+export default Header

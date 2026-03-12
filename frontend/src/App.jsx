@@ -1,17 +1,8 @@
-import './App.css'
-import Header from './components/Header'
-import Auth from './components/Auth'
-import Footer from './components/Footer'
+import AppRouter from './router/AppRouter'
+import './styles/dashboard.css'
 
 function App() {
-
-  return (
-    <>
-     <Header />
-     <Auth />
-     <Footer />
-    </>
-  )
+  return <AppRouter />
 }
 
 export default App

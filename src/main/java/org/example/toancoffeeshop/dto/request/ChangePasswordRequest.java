@@ -6,10 +6,13 @@ import lombok.Data;
 
 @Data
 public class ChangePasswordRequest {
-    @NotBlank
+
+    @NotBlank(message = "Current password không được trống")
     private String currentPassword;
-    @NotBlank @Size(min = 8)
+
+    @NotBlank(message = "New password không được trống")
     private String newPassword;
-    @NotBlank
+
+    @NotBlank(message = "Confirm password không được trống")
     private String confirmPassword;
 }

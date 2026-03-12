@@ -1,12 +1,5 @@
-import { Container } from "react-bootstrap";
-
-const Footer = () => {
-    return ( 
-        <Container className="justify-content-center text-center py-4">
-            
-            <p>Copyright © 2024 Toan CoffeeShop. All rights reserved.</p>
-        </Container>
-     );
+function Footer() {
+  return <footer className="app-footer">© 2026 CoffeeFC</footer>
 }
- 
-export default Footer;
+
+export default Footer
