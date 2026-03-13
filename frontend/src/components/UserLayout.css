@@ -1,0 +1,10 @@
+.user-layout-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(145deg, #f5eee7 0%, #efe2d6 55%, #e6d5c6 100%);
+}
+
+.user-layout-content {
+  flex: 1;
+}

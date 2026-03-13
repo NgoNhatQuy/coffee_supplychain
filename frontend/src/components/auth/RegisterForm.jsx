@@ -64,6 +64,7 @@ function RegisterForm({ onSuccess, onError, onClearFeedback, onSwitchToLogin }) 
       const response = await registerRequest({
         email: email.trim(),
         password,
+        confirmPassword,
         fullName: fullName.trim(),
         phone: phone.trim() || undefined,
       })

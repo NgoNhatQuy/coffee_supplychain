@@ -27,11 +27,12 @@ export const loginRequest = async ({ email, password }) => {
   }
 }
 
-export const registerRequest = async ({ email, password, fullName, phone }) => {
+export const registerRequest = async ({ email, password, confirmPassword, fullName, phone }) => {
   try {
     const { data: payload } = await api.post('/api/auth/register', {
       email,
       password,
+      confirmPassword,
       fullName,
       phone,
     })

@@ -1,0 +1,26 @@
+.footer {
+  transition: background-color 0.25s ease, color 0.25s ease;
+  border-top: 1px solid transparent;
+}
+
+.footer p {
+  margin: 0;
+}
+
+.footer--login {
+  background: #2b1d13;
+  color: #fff8f1;
+  border-top-color: rgba(255, 248, 241, 0.15);
+}
+
+.footer--admin {
+  background: var(--cf-topbar-bg, #ffffff);
+  color: var(--cf-text, #3a312c);
+  border-top-color: var(--cf-border, #e6d5c6);
+}
+
+.footer--default {
+  background: #1f1f1f;
+  color: #f7f7f7;
+  border-top-color: rgba(255, 255, 255, 0.12);
+}
