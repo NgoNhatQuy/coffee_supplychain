@@ -80,7 +80,8 @@ function RegisterForm({ onSuccess, onError, onClearFeedback, onSwitchToLogin }) 
   }
 
   return (
-    <form className="login-form" onSubmit={handleSubmit}>
+    
+    <form className="login-form" onSubmit={handleSubmit} >
       <label htmlFor="fullName">Họ và tên</label>
       <input
         id="fullName"

@@ -69,24 +69,25 @@ function LoginForm({ onSuccess, onError, onClearFeedback, onForgotPassword }) {
 
   return (
     <form className="login-form" onSubmit={handleSubmit}>
-      <label htmlFor="email">Email</label>
-      <input
-        id="email"
-        name="email"
-        type="email"
-        placeholder="you@example.com"
-        value={email}
-        onChange={(event) => {
-          setEmail(event.target.value)
-          setErrors({ ...errors, email: '' })
-          onClearFeedback()
-        }}
-        className={errors.email ? 'input-error' : ''}
-      />
+      <div className="field-floating field-floating--email">
+        <input
+          id="email"
+          name="email"
+          type="email"
+          placeholder=" "
+          value={email}
+          onChange={(event) => {
+            setEmail(event.target.value)
+            setErrors({ ...errors, email: '' })
+            onClearFeedback()
+          }}
+          className={errors.email ? 'input-error' : ''}
+        />
+        <label className="label" htmlFor="email">Email</label>
+      </div>
       {errors.email && <span className="field-error">{errors.email}</span>}
 
-      <label htmlFor="password">Mật khẩu</label>
-      <div className="password-field">
+      <div className="password-field field-floating">
         <input
           id="password"
           name="password"
@@ -109,6 +110,7 @@ function LoginForm({ onSuccess, onError, onClearFeedback, onForgotPassword }) {
         >
           {showPassword ? 'Ẩn' : 'Hiện'}
         </button>
+        <label className="label" htmlFor="password">Mật khẩu</label>
       </div>
       {errors.password && <span className="field-error">{errors.password}</span>}
 
@@ -126,7 +128,7 @@ function LoginForm({ onSuccess, onError, onClearFeedback, onForgotPassword }) {
           />
           Ghi nhớ đăng nhập
         </label>
-        <span className="text-link" role="button" tabIndex={0} onClick={onForgotPassword}>Quên mật khẩu?</span>
+        <span className="text-link forgot-link-bubble" role="button" tabIndex={0} onClick={onForgotPassword}>Quên mật khẩu?</span>
       </div>
 
       <button type="submit" disabled={isSubmitting}>
