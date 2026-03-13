@@ -1,67 +1,67 @@
-import { useState } from 'react'
-import { Alert, Spinner } from 'react-bootstrap'
-import { Navigate } from 'react-router-dom'
-import './Login.css'
-import LoginForm from '../components/auth/LoginForm'
-import RegisterForm from '../components/auth/RegisterForm'
-import { forgotPasswordRequest } from '../services/authApi'
-import { getAuth } from '../services/authStorage'
+import { useState } from "react";
+import { Alert, Spinner } from "react-bootstrap";
+import { Navigate } from "react-router-dom";
+import "./Login.css";
+import LoginForm from "../components/auth/LoginForm";
+import RegisterForm from "../components/auth/RegisterForm";
+import { forgotPasswordRequest } from "../services/authApi";
+import { getAuth } from "../services/authStorage";
 
 function Login() {
-  const [mode, setMode] = useState('login')
-  const [message, setMessage] = useState('')
-  const [messageType, setMessageType] = useState('')
-  const [forgotEmail, setForgotEmail] = useState('')
-  const [forgotSubmitting, setForgotSubmitting] = useState(false)
-  const isLogin = mode === 'login'
-  const isForgot = mode === 'forgot'
+  const [mode, setMode] = useState("login");
+  const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("");
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotSubmitting, setForgotSubmitting] = useState(false);
+  const isLogin = mode === "login";
+  const isForgot = mode === "forgot";
 
   if (getAuth()) {
-    return <Navigate to="/" replace />
+    return <Navigate to="/" replace />;
   }
 
   const switchMode = (newMode) => {
-    setMode(newMode)
-    setMessage('')
-    setMessageType('')
-  }
+    setMode(newMode);
+    setMessage("");
+    setMessageType("");
+  };
 
   const showSuccess = (text) => {
-    setMessage(text)
-    setMessageType('success')
-  }
+    setMessage(text);
+    setMessageType("success");
+  };
 
   const showError = (text) => {
-    setMessage(text)
-    setMessageType('error')
-  }
+    setMessage(text);
+    setMessageType("error");
+  };
 
   const clearFeedback = () => {
-    setMessage('')
-    setMessageType('')
-  }
+    setMessage("");
+    setMessageType("");
+  };
 
   const handleForgotPassword = async (event) => {
-    event.preventDefault()
+    event.preventDefault();
     if (!forgotEmail.trim()) {
-      showError('Vui lòng nhập email.')
-      return
+      showError("Vui lòng nhập email.");
+      return;
     }
-    setForgotSubmitting(true)
-    clearFeedback()
+    setForgotSubmitting(true);
+    clearFeedback();
     try {
-      const result = await forgotPasswordRequest(forgotEmail.trim())
-      showSuccess(result.message)
+      const result = await forgotPasswordRequest(forgotEmail.trim());
+      showSuccess(result.message);
     } catch (error) {
-      showError(error.message)
+      showError(error.message);
     } finally {
-      setForgotSubmitting(false)
+      setForgotSubmitting(false);
     }
-  }
+  };
 
   return (
     <main className="login-page">
-      <div className="auth-shell">
+      <div className="auth-shell" key={mode}>
         <section className="brand-panel">
           <div className="brand-badge">TC</div>
           <p className="brand-kicker">TOÀN COFFEE SHOP</p>
@@ -70,47 +70,50 @@ function Login() {
         </section>
 
         <section className="login-card">
-          <h1>{isForgot ? 'Quên mật khẩu' : isLogin ? 'Đăng nhập' : 'Tạo tài khoản mới'}</h1>
-          <p className="subtitle">
-            {isForgot
-              ? 'Nhập email của bạn để nhận link đặt lại mật khẩu'
-              : isLogin
-                ? 'Chào mừng bạn quay lại Toàn Coffee Shop'
-                : 'Điền thông tin để tạo tài khoản'}
-          </p>
-
-          {!isForgot && (
-            <>
-              <button type="button" className="google-btn" disabled title="Tính năng đang phát triển">
-                <span className="google-icon" aria-hidden="true">G</span>
-                {isLogin ? 'Đăng nhập với Google' : 'Đăng ký với Google'}
-              </button>
-
-              <div className="divider" aria-hidden="true">
-                <span>hoặc</span>
-              </div>
-            </>
-          )}
+          <div className="box">
+            <h1>
+              {isForgot
+                ? "Quên mật khẩu"
+                : isLogin
+                  ? "Đăng nhập"
+                  : "Tạo tài khoản mới"}
+            </h1>
+            <p className="subtitle">
+              {isForgot
+                ? "Nhập email của bạn để nhận link đặt lại mật khẩu"
+                : isLogin
+                  ? "Chào mừng bạn quay lại Toàn Coffee Shop"
+                  : "Điền thông tin để tạo tài khoản"}
+            </p>
+          </div>
+          
 
           {message && (
-            <Alert variant={messageType === 'error' ? 'danger' : 'success'} className="status-message">
+            <Alert
+              variant={messageType === "error" ? "danger" : "success"}
+              className="status-message"
+            >
               {message}
             </Alert>
           )}
 
           {isForgot ? (
             <form className="login-form" onSubmit={handleForgotPassword}>
-              <label htmlFor="forgot-email">Email</label>
-              <input
-                id="forgot-email"
-                type="email"
-                placeholder="you@example.com"
-                value={forgotEmail}
-                onChange={(e) => {
-                  setForgotEmail(e.target.value)
-                  clearFeedback()
-                }}
-              />
+              <div className="field-floating field-floating--email">
+                <input
+                  id="forgot-email"
+                  type="email"
+                  placeholder=" "
+                  value={forgotEmail}
+                  onChange={(e) => {
+                    setForgotEmail(e.target.value);
+                    clearFeedback();
+                  }}
+                />
+                <label className="label" htmlFor="forgot-email">
+                  Email
+                </label>
+              </div>
               <button type="submit" disabled={forgotSubmitting}>
                 {forgotSubmitting ? (
                   <>
@@ -118,7 +121,7 @@ function Login() {
                     Đang gửi...
                   </>
                 ) : (
-                  'Gửi link đặt lại mật khẩu'
+                  "Gửi link đặt lại mật khẩu"
                 )}
               </button>
             </form>
@@ -127,31 +130,36 @@ function Login() {
               onSuccess={showSuccess}
               onError={showError}
               onClearFeedback={clearFeedback}
-              onForgotPassword={() => switchMode('forgot')}
+              onForgotPassword={() => switchMode("forgot")}
             />
           ) : (
-            <RegisterForm
+
+            <RegisterForm 
               onSuccess={showSuccess}
               onError={showError}
               onClearFeedback={clearFeedback}
-              onSwitchToLogin={() => setMode('login')}
+              onSwitchToLogin={() => setMode("login")}
             />
           )}
 
           <p className="register-hint">
             {isForgot ? (
-              <button type="button" className="text-link" onClick={() => switchMode('login')}>
+              <button
+                type="button"
+                className="text-link"
+                onClick={() => switchMode("login")}
+              >
                 ← Quay lại đăng nhập
               </button>
             ) : (
               <>
-                {isLogin ? 'Chưa có tài khoản?' : 'Đã có tài khoản?'}{' '}
+                {isLogin ? "Chưa có tài khoản?" : "Đã có tài khoản?"}{" "}
                 <button
                   type="button"
                   className="text-link"
-                  onClick={() => switchMode(isLogin ? 'register' : 'login')}
+                  onClick={() => switchMode(isLogin ? "register" : "login")}
                 >
-                  {isLogin ? 'Đăng ký ngay' : 'Đăng nhập'}
+                  {isLogin ? "Đăng ký ngay" : "Đăng nhập"}
                 </button>
               </>
             )}
@@ -159,7 +167,7 @@ function Login() {
         </section>
       </div>
     </main>
-  )
+  );
 }
 
-export default Login
+export default Login;

@@ -1,24 +1,26 @@
 import { Route, Routes } from 'react-router-dom'
 import Login from '../pages/Login'
 import Home from '../pages/Home'
+import UserHome from '../pages/UserHome'
 import Profile from '../pages/Profile'
 import UserManagement from '../pages/admin/UserManagement'
 import RoleManagement from '../pages/admin/RoleManagement'
 import ProtectedRoute from '../components/ProtectedRoute'
 import AdminRoute from '../components/AdminRoute'
 import AdminLayout from '../components/AdminLayout'
+import UserLayout from '../components/UserLayout'
 
 function AppRouter() {
   return (
     <Routes>
       <Route
-        path="/"
+        path="/admin/home"
         element={
-          <ProtectedRoute>
+          <AdminRoute>
             <AdminLayout title="Dashboard">
               <Home />
             </AdminLayout>
-          </ProtectedRoute>
+          </AdminRoute>
         }
       />
       <Route
@@ -51,7 +53,13 @@ function AppRouter() {
           </AdminRoute>
         }
       />
-      <Route path="/login" element={<Login />} />
+
+      <Route element={<UserLayout />}>
+        <Route path="/login" element={<Login />} />
+        <Route path="/" element={<UserHome />} />
+        <Route path="/user-home" element={<UserHome />} />
+      </Route>
+
     </Routes>
   )
 }
