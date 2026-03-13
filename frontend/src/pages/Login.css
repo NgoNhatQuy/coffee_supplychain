@@ -405,3 +405,149 @@
     align-items: flex-start;
   }
 }
+
+.field-floating {
+  position: relative;
+}
+
+.field-floating .label {
+  position: absolute;
+  left: 0.85rem;
+  top: 50%;
+  transform: translateY(-50%);
+  background: #ffffff;
+  padding: 0 0.35rem;
+  color: #7a6b61;
+  font-size: 0.92rem;
+  pointer-events: none;
+  transition: transform 0.2s ease, color 0.2s ease, top 0.2s ease;
+}
+
+.field-floating input {
+  padding-top: 1.15rem;
+  padding-bottom: 0.4rem;
+}
+
+.field-floating:focus-within .label,
+.field-floating input:not(:placeholder-shown) ~ .label {
+  top: 0;
+  transform: translateY(-50%);
+  color: #8a552c;
+}
+
+.password-field.field-floating .label {
+  left: 0.85rem;
+}
+
+.field-floating--email:focus-within .label,
+.field-floating--email input:not(:placeholder-shown) ~ .label {
+  animation: emailLabelBounce 0.28s ease;
+}
+
+@keyframes emailLabelBounce {
+  0% {
+    transform: translateY(-50%) scale(1);
+  }
+  45% {
+    transform: translateY(calc(-50% - 3px)) scale(1.03);
+  }
+  100% {
+    transform: translateY(-50%) scale(1);
+  }
+}
+.box{
+  position: relative;
+  display: inline-block;
+  margin-bottom: 0;
+}
+
+.box::after,
+.box::before {
+  content: none;
+}
+
+.forgot-link-bubble {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  flex: 0 0 auto;
+}
+
+.forgot-link-bubble::after {
+  content: "Quên mật khẩu hả gà dị fen?";
+  position: absolute;
+  bottom: calc(100% + 12px);
+  right: 0;
+  transform: translateY(6px);
+  background: #fff8f2;
+  color: #4b2e1f;
+  padding: 10px 16px;
+  border-radius: 16px;
+  border: 2px solid #4b2e1f;
+  max-width: 240px;
+  width: 240px;
+  white-space: normal;
+  word-wrap: break-word;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.25);
+  z-index: 3;
+}
+
+.forgot-link-bubble::before {
+  content: "";
+  position: absolute;
+  bottom: calc(100% + 4px);
+  right: 18px;
+  width: 14px;
+  height: 14px;
+  background: #fff8f2;
+  border-top: 2px solid #4b2e1f;
+  border-left: 2px solid #4b2e1f;
+  transform: rotate(225deg) translateY(6px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
+  z-index: 2;
+}
+
+.forgot-link-bubble:hover::after,
+.forgot-link-bubble:hover::before,
+.forgot-link-bubble:focus-visible::after,
+.forgot-link-bubble:focus-visible::before {
+  opacity: 1;
+  visibility: visible;
+}
+
+.forgot-link-bubble:hover::after,
+.forgot-link-bubble:focus-visible::after {
+  transform: translateY(0);
+}
+
+.forgot-link-bubble:hover::before,
+.forgot-link-bubble:focus-visible::before {
+  transform: rotate(225deg) translateY(0);
+}
+
+
+
+.login-card{
+  animation: slideUp 3s cubic-bezier(.22,1,.36,1) forwards;
+  animation-delay:0.15s;
+}
+@keyframes slideUp{
+  from{
+    opacity:0;
+    transform:translateY(80px);
+    filter:blur(6px);
+  }
+  to{
+    opacity:1;
+    transform:translateY(0);
+    filter:blur(0);
+  }
+}

@@ -12,7 +12,7 @@ function AdminRoute({ children }) {
   const isAdmin = roles.includes('ROLE_ADMIN')
 
   if (!isAdmin) {
-    return <Navigate to="/" replace />
+    return <Navigate to="/user-home" replace />
   }
 
   return children

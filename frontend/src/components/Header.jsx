@@ -1,23 +1,36 @@
 import { Container, Nav, Navbar, NavDropdown } from 'react-bootstrap'
-import { Link } from 'react-router-dom'
-import { getAuth } from '../services/authStorage'
-
+import { Link, useNavigate } from 'react-router-dom'
+import { logoutRequest } from '../services/authApi'
+import { clearAuth, getAuth, getRefreshToken } from '../services/authStorage'
+import './Header.css'
 function Header() {
+  const navigate = useNavigate()
   const auth = getAuth()
   const roles = auth?.user?.roles || []
   const isAdmin = roles.includes('ROLE_ADMIN')
 
+  const handleLogout = async () => {
+    const refreshToken = getRefreshToken()
+    if (refreshToken) {
+      await logoutRequest(refreshToken)
+    }
+    clearAuth()
+    navigate('/login')
+  }
+
   return (
-    <Navbar bg="dark" variant="dark" expand="lg">
+    <Navbar bg="transparent header" expand="lg">
       <Container>
         <Navbar.Brand as={Link} to="/">
+          <img className="BrandLogo" src="/ToanCoffeeShop.png" alt="CoffeeFC" />
           CoffeeFC
         </Navbar.Brand>
         <Navbar.Toggle aria-controls="main-navbar" />
         <Navbar.Collapse id="main-navbar">
           <Nav className="me-auto">
-            {auth && (
+            {!isAdmin && (
               <Nav.Link as={Link} to="/">Trang chủ</Nav.Link>
+              
             )}
             {isAdmin && (
               <>
@@ -31,7 +44,13 @@ function Header() {
               <NavDropdown title={auth.user?.fullName || auth.user?.email || 'Tài khoản'} align="end">
                 <NavDropdown.Item as={Link} to="/profile">Cài đặt tài khoản</NavDropdown.Item>
                 <NavDropdown.Divider />
-                <NavDropdown.Item as={Link} to="/">Trang chủ</NavDropdown.Item>
+                {!isAdmin && (
+                  <>
+                    <NavDropdown.Item as={Link} to="/">Trang chủ</NavDropdown.Item>
+                    <NavDropdown.Divider />
+                  </>
+                )}
+                <NavDropdown.Item onClick={handleLogout}>Đăng xuất</NavDropdown.Item>
               </NavDropdown>
             ) : (
               <Nav.Link as={Link} to="/login">

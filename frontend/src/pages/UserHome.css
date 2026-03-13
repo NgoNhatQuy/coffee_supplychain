@@ -1,0 +1,251 @@
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Playfair+Display:wght@600;700;800&display=swap');
+
+.user-home {
+    margin-top: 100px;
+  min-height: 60vh;
+  padding: 2rem 1rem;
+  font-family: 'Manrope', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.user-home::before{
+  content:"";
+  position:absolute;
+  inset:0;
+
+  background-image:url("/coffee-bean.png");
+  background-size:140px;
+  background-repeat:repeat;
+
+  opacity:0.06;   /* làm mờ */
+
+  pointer-events:none;
+}
+.banner{
+  user-select: none;
+}
+.user-home__container {
+  max-width: 980px;
+  margin: 0 auto;
+}
+
+.user-home__eyebrow {
+  display: inline-block;
+  margin-bottom: 0.85rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  font-weight: 700;
+  font-size: 0.76rem;
+  color: #8a552c;
+}
+
+.user-home__logo {
+  width: min(100%, 430px);
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 16px 34px rgba(40, 22, 11, 0.32));
+  transition: transform 0.3s ease, filter 0.3s ease;
+}
+
+.user-home__logo:hover {
+  transform: translateY(-6px) scale(1.08);
+  filter:
+    drop-shadow(0 20px 36px rgba(40, 22, 11, 0.42))
+    drop-shadow(0 0 14px rgba(216, 174, 123, 0.52));
+}
+
+.user-home__title {
+  margin: 0;
+  font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  font-size: clamp(2.4rem, 6.3vw, 4.6rem);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: 0.01em;
+  color: transparent;
+  background: repeating-linear-gradient(
+    115deg,
+    #4b2e1f 0,
+    #4b2e1f 24px,
+    #c58a52 24px,
+    #c58a52 48px
+  );
+  background-size: 180% 180%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: 0 10px 24px rgba(75, 46, 31, 0.2);
+  animation: coffeeStripeFlow 6s linear infinite;
+}
+
+.user-home__tagline {
+  margin: 1rem 0 0;
+  font-size: clamp(1rem, 2vw, 1.28rem);
+  font-weight: 500;
+  color: #5f4a3d;
+  max-width: 34ch;
+}
+
+@keyframes coffeeStripeFlow {
+  0% {
+    background-position: 0 0;
+  }
+
+  100% {
+    background-position: 180px 0;
+  }
+}
+.logo-box{
+  position: relative;
+  cursor: pointer;
+}
+
+.logo-box::after{
+  content:"Rất hân hạnh khi được chào đón bạn đến với Web của bọn mình ☕";
+  position:absolute;
+
+  bottom:90%;
+  left:70%; 
+
+  background:#fff8f2;
+  color:#4b2e1f;
+
+  padding:10px 16px;
+  border-radius:18px;
+
+  border:2px solid #4b2e1f;
+  max-width:260px;
+
+  white-space: normal;
+  word-wrap: break-word;
+
+  opacity:0;
+
+  box-shadow:0 8px 18px rgba(0,0,0,0.25);
+}
+
+.logo-box::before{
+  content:"";
+  position:absolute;
+
+  bottom:50%;
+  left:58%;
+
+  width:18px;
+  height:18px;
+
+  background:#fff8f2;
+  border-left:2px solid #4b2e1f;
+  border-bottom:2px solid #4b2e1f;
+
+  transform:rotate(-35deg);
+  border-radius:4px;
+
+  opacity:0;
+}
+@keyframes typing{
+  from{
+    width:0;
+  }
+  to{
+    width:100%;
+  }
+}
+
+.logo-box:hover::after{
+  opacity:1;
+  animation: typing 1.5s steps(40,end) forwards;
+}
+
+.logo-box:hover::before{
+  opacity:1;
+}
+
+
+
+/* ===== Coffee Beans Background ===== */
+
+.bean{
+  position:absolute;
+  width:100px;
+  opacity:0.12;
+  pointer-events:none;
+  animation: floatBean 3s ease-in-out infinite;
+}
+
+.bean1{
+  top:15%;
+  left:8%;
+}
+
+.bean2{
+  top:65%;
+  left:15%;
+}
+
+.bean3{
+  top:30%;
+  right:12%;
+}
+
+.bean4{
+  top:75%;
+  right:20%;
+}
+
+.bean5{
+  top:50%;
+  left:45%;
+}
+
+/* animation bay nhẹ */
+@keyframes floatBean{
+  0%{
+    transform: translateY(-100px) rotate(0deg);
+    opacity:0;
+  }
+
+  10%{
+    opacity:0.2;
+  }
+
+  100%{
+    transform: translateY(50px) rotate(360deg);
+    opacity:0;
+  }
+}
+
+
+
+
+.BannerContent{
+  animation: slideRight 3.5s cubic-bezier(.22,1,.36,1) forwards;
+  animation-delay:0.15s;
+}
+@keyframes slideRight{
+  from{
+    opacity:0;
+    transform:translateX(-80px);
+    filter:blur(6px);
+  }
+  to{
+    opacity:1;
+    transform:translateX(0);
+    filter:blur(0);
+  }
+}
+.BannerImage{
+    animation: popIn  3.5s cubic-bezier(.22,1,.36,1) forwards;
+    animation-delay:0.15s;
+}
+@keyframes popIn{
+  0%{
+    opacity:0;
+    transform:scale(0.85);
+  }
+  60%{
+    transform:scale(1.03);
+  }
+  100%{
+    opacity:1;
+    transform:scale(1);
+  }
+}
