@@ -603,7 +603,7 @@
 
 
 .login-card{
-  animation: slideUp 3s cubic-bezier(.22,1,.36,1) forwards;
+  animation: slideUp 1.5s cubic-bezier(.22,1,.36,1) forwards;
   animation-delay:0.15s;
 }
 @keyframes slideUp{
