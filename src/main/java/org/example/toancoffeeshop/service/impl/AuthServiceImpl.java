@@ -179,6 +179,8 @@ public class AuthServiceImpl implements AuthService {
                 .user(savedUser)
                 .email(savedUser.getEmail())
                 .fullName(savedUser.getFullName())
+                .phone(request.getPhone())
+                .address(request.getAddress())
                 .isActive(true)
                 .build();
 
