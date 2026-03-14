@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Alert, Spinner } from "react-bootstrap";
-import { Navigate } from "react-router-dom";
+import { Navigate, useSearchParams } from "react-router-dom";
 import "./Login.css";
 import LoginForm from "../components/auth/LoginForm";
 import RegisterForm from "../components/auth/RegisterForm";
@@ -8,13 +8,23 @@ import { forgotPasswordRequest } from "../services/authApi";
 import { getAuth } from "../services/authStorage";
 
 function Login() {
-  const [mode, setMode] = useState("login");
+  const [searchParams] = useSearchParams();
+  const initialMode = searchParams.get("mode") === "register" ? "register" : "login";
+  const [mode, setMode] = useState(initialMode);
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState("");
   const [forgotEmail, setForgotEmail] = useState("");
   const [forgotSubmitting, setForgotSubmitting] = useState(false);
   const isLogin = mode === "login";
   const isForgot = mode === "forgot";
+  const verifiedParam = searchParams.get("verified");
+  const verifiedEmail = (searchParams.get("email") || "").trim();
+
+  useEffect(() => {
+    if (initialMode === "register") {
+      setMode("register");
+    }
+  }, [initialMode]);
 
   if (getAuth()) {
     return <Navigate to="/" replace />;
@@ -139,6 +149,9 @@ function Login() {
               onError={showError}
               onClearFeedback={clearFeedback}
               onSwitchToLogin={() => setMode("login")}
+              initialVerified={verifiedParam === "1"}
+              initialVerifyFailed={verifiedParam === "0"}
+              initialVerifiedEmail={verifiedEmail}
             />
           )}
 

@@ -25,8 +25,8 @@ spring:
   mail:
     host: smtp.gmail.com
     port: 587
-    username:
-    password:
+    username: tuilasanh@gmail.com
+    password: lpkh kprs pfkg wcfg
     properties:
       mail:
         smtp:
@@ -41,4 +41,4 @@ app:
     access-token-expiration: 3600000
     refresh-token-expiration: 604800000
 
-  frontend-url: http://localhost:3000
+  frontend-url: http://localhost:5173
