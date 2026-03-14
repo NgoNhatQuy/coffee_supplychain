@@ -12,6 +12,7 @@ public interface AuthService {
     AuthResponse login(LoginRequest request);
     void logout(String refreshToken);
     AuthResponse refreshToken(String refreshToken);
+    UserResponse getCurrentUserProfile(String email);
     void changePassword(String email, ChangePasswordRequest request);
     UserResponse updateAccount(String email, UpdateAccountRequest request);
     void forgotPassword(ForgotPasswordRequest request);

@@ -146,9 +146,10 @@ public class AuthController {
      * Lấy thông tin tài khoản đang đăng nhập
      */
     @GetMapping("/me")
-    public ResponseEntity<ApiResponse<Object>> me(
+    public ResponseEntity<ApiResponse<UserResponse>> me(
             @AuthenticationPrincipal UserDetails userDetails) {
-        return ResponseEntity.ok(ApiResponse.success("Thông tin tài khoản", userDetails));
+        UserResponse response = authService.getCurrentUserProfile(userDetails.getUsername());
+        return ResponseEntity.ok(ApiResponse.success("Thông tin tài khoản", response));
     }
 
     /**
