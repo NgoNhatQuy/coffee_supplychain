@@ -17,6 +17,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -33,7 +34,7 @@ public class CustomerController {
     /**
      * POST /api/customers
      * Tạo tài khoản customer mới
-     * Body: { fullName, email, phone, address, dateOfBirth, gender }
+     * Body: { fullName, email, phone, address}
      */
     @PostMapping
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_STAFF')")
@@ -44,6 +45,31 @@ public class CustomerController {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Tạo customer thành công", response));
     }
+
+    // ════════════════════════════════════════════════════════════════
+//  CUSTOMER SELF - ORDER HISTORY
+// ════════════════════════════════════════════════════════════════
+
+    /**
+     * GET /api/customers/me/orders
+     * Customer tự xem lịch sử đơn hàng của mình
+     */
+    @GetMapping("/me/orders")
+    @PreAuthorize("hasAnyAuthority('ROLE_CUSTOMER', 'ROLE_USER')")
+    public ResponseEntity<ApiResponse<Page<OrderResponse>>> getMyOrders(
+            @RequestParam(required = false) OrderStatus status,
+            @PageableDefault(size = 10) Pageable pageable,
+            Authentication authentication) {
+
+        String email = authentication.getName(); // email từ JWT
+
+        Page<OrderResponse> orders =
+                customerService.getMyOrderHistory(email, status, pageable);
+
+        return ResponseEntity.ok(
+                ApiResponse.success("Lịch sử đơn hàng của bạn", orders));
+    }
+
 
     /**
      * GET /api/customers/{id}

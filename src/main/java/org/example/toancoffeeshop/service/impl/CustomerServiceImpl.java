@@ -171,6 +171,20 @@ public class CustomerServiceImpl implements CustomerService {
         return orders.map(this::toOrderResponse);
     }
 
+
+    @Override
+    public Page<OrderResponse> getMyOrderHistory(String email, OrderStatus status, Pageable pageable) {
+
+        Customer customer = customerRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("Customer", "email", email));
+
+        Page<CustomerOrder> orders = (status != null)
+                ? orderRepository.findByCustomerIdAndStatusOrderByCreatedAtDesc(customer.getId(), status, pageable)
+                : orderRepository.findByCustomerIdOrderByCreatedAtDesc(customer.getId(), pageable);
+
+        return orders.map(this::toOrderResponse);
+    }
+
     // ════════════════════════════════════════════════════════════════
     //  LOYALTY TIER & POINTS
     // ════════════════════════════════════════════════════════════════
