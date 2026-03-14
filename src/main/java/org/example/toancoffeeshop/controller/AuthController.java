@@ -21,6 +21,20 @@ public class AuthController {
 
     private final AuthService authService;
 
+    @PostMapping("/request-registration-verification")
+    public ResponseEntity<ApiResponse<Void>> requestRegistrationVerification(
+            @Valid @RequestBody ForgotPasswordRequest request) {
+        authService.requestRegistrationVerification(request.getEmail());
+        return ResponseEntity.ok(ApiResponse.success("Email xác thực đã được gửi. Vui lòng kiểm tra hộp thư."));
+    }
+
+    @GetMapping("/verification-status")
+    public ResponseEntity<ApiResponse<Boolean>> verificationStatus(@RequestParam String email) {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Trạng thái xác thực email",
+                authService.isRegistrationEmailVerified(email)));
+    }
+
     /**
      * POST /api/auth/register
      * Body: { fullName, email, password, phone
@@ -35,7 +49,7 @@ public class AuthController {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(ApiResponse.success(
-                        "Đăng ký thành công! Vui lòng kiểm tra email để xác thực tài khoản.",
+                    "Đăng ký thành công!",
                         response));
     }
 

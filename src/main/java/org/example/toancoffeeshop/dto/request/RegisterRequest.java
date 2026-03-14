@@ -25,4 +25,7 @@ public class RegisterRequest {
             message = "Số điện thoại không hợp lệ"
     )
     private String phone;
+
+    @Size(max = 255, message = "Địa chỉ tối đa 255 ký tự")
+    private String address;
 }

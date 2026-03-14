@@ -43,6 +43,8 @@ public class SecurityConfig {
             "/api/auth/reset-password",
             "/api/auth/verify-email",
             "/api/auth/resend-verification",
+                "/api/auth/request-registration-verification",
+                "/api/auth/verification-status",
     };
 
     @Bean

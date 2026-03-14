@@ -5,6 +5,8 @@ import org.example.toancoffeeshop.dto.response.AuthResponse;
 import org.example.toancoffeeshop.dto.response.UserResponse;
 
 public interface AuthService {
+    void requestRegistrationVerification(String email);
+    boolean isRegistrationEmailVerified(String email);
     UserResponse register(RegisterRequest request);
     UserResponse adminCreateUser(AdminCreateUserRequest request);
     AuthResponse login(LoginRequest request);

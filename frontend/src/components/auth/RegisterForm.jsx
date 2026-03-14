@@ -1,17 +1,145 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Spinner } from 'react-bootstrap'
-import { registerRequest } from '../../services/authApi'
+import {
+  getVerificationStatusRequest,
+  requestRegistrationVerificationRequest,
+  registerRequest,
+} from '../../services/authApi'
 
-function RegisterForm({ onSuccess, onError, onClearFeedback, onSwitchToLogin }) {
+function RegisterForm({
+  onSuccess,
+  onError,
+  onClearFeedback,
+  onSwitchToLogin,
+  initialVerified = false,
+  initialVerifyFailed = false,
+  initialVerifiedEmail = '',
+}) {
   const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
+  const [address, setAddress] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
   const [errors, setErrors] = useState({})
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [isSendingVerification, setIsSendingVerification] = useState(false)
+  const [verificationState, setVerificationState] = useState('idle')
+  const [verificationMessage, setVerificationMessage] = useState('')
+  const [countdown, setCountdown] = useState(30)
+
+  const countdownRef = useRef(null)
+  const pollingRef = useRef(null)
+
+  const stopPolling = () => {
+    if (countdownRef.current) {
+      clearInterval(countdownRef.current)
+      countdownRef.current = null
+    }
+    if (pollingRef.current) {
+      clearInterval(pollingRef.current)
+      pollingRef.current = null
+    }
+  }
+
+  useEffect(() => {
+    return () => stopPolling()
+  }, [])
+
+  useEffect(() => {
+    const normalizedInitialEmail = initialVerifiedEmail.trim().toLowerCase()
+    if (!normalizedInitialEmail) {
+      return
+    }
+
+    setEmail(normalizedInitialEmail)
+    if (initialVerified) {
+      setVerificationState('success')
+      setVerificationMessage('Email đã xác thực thành công.')
+      setCountdown(0)
+    } else if (initialVerifyFailed) {
+      setVerificationState('failed')
+      setVerificationMessage('Xác thực email thất bại hoặc link đã hết hạn.')
+      setCountdown(0)
+    }
+  }, [initialVerified, initialVerifyFailed, initialVerifiedEmail])
+
+  const resetVerificationStatus = () => {
+    stopPolling()
+    setVerificationState('idle')
+    setVerificationMessage('')
+    setCountdown(30)
+  }
+
+  const validateVerificationFields = () => {
+    const newErrors = {}
+
+    if (!email.trim()) {
+      newErrors.email = 'Email là bắt buộc.'
+    }
+
+    setErrors((prev) => ({
+      ...prev,
+      email: newErrors.email || '',
+    }))
+    return Object.keys(newErrors).length === 0
+  }
+  const startWaitingVerification = (targetEmail) => {
+    stopPolling()
+    setVerificationState('waiting')
+    setVerificationMessage('Đã gửi mail xác thực. Vui lòng bấm link trong 30 giây.')
+    setCountdown(30)
+
+    countdownRef.current = setInterval(() => {
+      setCountdown((prev) => {
+        if (prev <= 1) {
+          stopPolling()
+          setVerificationState('failed')
+          setVerificationMessage('Quá 30 giây chưa xác thực. Vui lòng gửi lại mail.')
+          return 0
+        }
+        return prev - 1
+      })
+    }, 1000)
+
+    pollingRef.current = setInterval(async () => {
+      try {
+        const result = await getVerificationStatusRequest(targetEmail)
+        if (result.verified) {
+          stopPolling()
+          setVerificationState('success')
+          setVerificationMessage('Email đã xác thực thành công.')
+        }
+      } catch {
+        // ignore polling errors
+      }
+    }, 3000)
+  }
+
+  const handleSendVerification = async () => {
+    if (!validateVerificationFields()) {
+      return
+    }
+
+    setIsSendingVerification(true)
+    resetVerificationStatus()
+    onClearFeedback()
+
+    try {
+      const normalizedEmail = email.trim().toLowerCase()
+      await requestRegistrationVerificationRequest(normalizedEmail)
+      startWaitingVerification(normalizedEmail)
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Không thể gửi mail xác thực.'
+      setVerificationState('failed')
+      setVerificationMessage(errorMessage)
+      onError(errorMessage)
+    } finally {
+      setIsSendingVerification(false)
+    }
+  }
 
   const validate = () => {
     const newErrors = {}
@@ -44,11 +172,13 @@ function RegisterForm({ onSuccess, onError, onClearFeedback, onSwitchToLogin }) 
     setFullName('')
     setEmail('')
     setPhone('')
+    setAddress('')
     setPassword('')
     setConfirmPassword('')
     setShowPassword(false)
     setShowConfirmPassword(false)
     setErrors({})
+    resetVerificationStatus()
   }
 
   const handleSubmit = async (event) => {
@@ -58,19 +188,25 @@ function RegisterForm({ onSuccess, onError, onClearFeedback, onSwitchToLogin }) 
       return
     }
 
+    if (verificationState !== 'success') {
+      onError('Vui lòng xác thực email trước khi tạo tài khoản.')
+      return
+    }
+
     setIsSubmitting(true)
 
     try {
       const response = await registerRequest({
-        email: email.trim(),
+        email: email.trim().toLowerCase(),
         password,
         confirmPassword,
         fullName: fullName.trim(),
         phone: phone.trim() || undefined,
+        address: address.trim() || undefined,
       })
 
       clearForm()
-      onSuccess(response.message || 'Đăng ký thành công. Vui lòng kiểm tra email để xác thực tài khoản.')
+      onSuccess(response.message || 'Đăng ký thành công. Bạn có thể đăng nhập ngay.')
       onSwitchToLogin()
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Có lỗi xảy ra, vui lòng thử lại.'
@@ -109,11 +245,36 @@ function RegisterForm({ onSuccess, onError, onClearFeedback, onSwitchToLogin }) 
         onChange={(event) => {
           setEmail(event.target.value)
           setErrors({ ...errors, email: '' })
+          resetVerificationStatus()
           onClearFeedback()
         }}
         className={errors.email ? 'input-error' : ''}
       />
       {errors.email && <span className="field-error">{errors.email}</span>}
+
+      <div className="email-verification-row">
+        <button
+          type="button"
+          className="email-verify-btn"
+          onClick={handleSendVerification}
+          disabled={isSendingVerification || verificationState === 'waiting'}
+        >
+          {isSendingVerification ? (
+            <>
+              <Spinner animation="border" size="sm" className="me-2" />
+              Đang gửi...
+            </>
+          ) : verificationState === 'waiting' ? (
+            `Đang chờ xác thực (${countdown}s)`
+          ) : (
+            'Gửi xác thực email'
+          )}
+        </button>
+        <span className={`verify-badge verify-badge--${verificationState}`}>
+          {verificationState === 'success' ? '✓' : verificationState === 'failed' ? '✕' : '•'}
+        </span>
+      </div>
+      {verificationMessage && <span className="field-help">{verificationMessage}</span>}
 
       <label htmlFor="phone">Số điện thoại</label>
       <input
@@ -124,6 +285,19 @@ function RegisterForm({ onSuccess, onError, onClearFeedback, onSwitchToLogin }) 
         value={phone}
         onChange={(event) => {
           setPhone(event.target.value)
+          onClearFeedback()
+        }}
+      />
+
+      <label htmlFor="address">Địa chỉ</label>
+      <input
+        id="address"
+        name="address"
+        type="text"
+        placeholder="Số nhà, đường, quận/huyện, tỉnh/thành"
+        value={address}
+        onChange={(event) => {
+          setAddress(event.target.value)
           onClearFeedback()
         }}
       />
@@ -182,7 +356,7 @@ function RegisterForm({ onSuccess, onError, onClearFeedback, onSwitchToLogin }) 
       </div>
       {errors.confirmPassword && <span className="field-error">{errors.confirmPassword}</span>}
 
-      <button type="submit" disabled={isSubmitting}>
+      <button type="submit" disabled={isSubmitting || verificationState !== 'success'}>
         {isSubmitting ? (
           <>
             <Spinner animation="border" size="sm" className="me-2" />

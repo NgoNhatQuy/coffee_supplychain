@@ -19,6 +19,7 @@ import org.example.toancoffeeshop.repository.UserRepository;
 import org.example.toancoffeeshop.service.AuthService;
 import org.example.toancoffeeshop.util.JwtUtil;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -32,10 +33,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.nio.charset.StandardCharsets;
+import java.net.URLEncoder;
 import java.util.HashSet;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 @Service
@@ -59,12 +65,81 @@ public class AuthServiceImpl implements AuthService {
     @Value("${app.frontend-url}")
     private String frontendUrl;
 
+    private static final long REGISTER_VERIFY_SECONDS = 30;
+    private static final long REGISTER_VERIFIED_HOLD_SECONDS = 15 * 60;
+
+    private final Map<String, PendingRegistrationVerification> pendingRegisterByEmail = new ConcurrentHashMap<>();
+    private final Map<String, PendingRegistrationVerification> pendingRegisterByToken = new ConcurrentHashMap<>();
+
+    private static class PendingRegistrationVerification {
+        private final String email;
+        private final String token;
+        private Instant expiresAt;
+        private boolean verified;
+
+        private PendingRegistrationVerification(String email, String token, Instant expiresAt) {
+            this.email = email;
+            this.token = token;
+            this.expiresAt = expiresAt;
+            this.verified = false;
+        }
+    }
+
     // ════════════════════════════════════════════════════════════════
     //  ĐĂNG KÝ TÀI KHOẢN
     // ════════════════════════════════════════════════════════════════
     @Override
+    public void requestRegistrationVerification(String email) {
+        String normalizedEmail = normalizeEmail(email);
+        cleanupExpiredRegistrationVerifications();
+
+        if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+            throw new BadRequestException("Email đã tồn tại");
+        }
+
+        PendingRegistrationVerification oldPending = pendingRegisterByEmail.remove(normalizedEmail);
+        if (oldPending != null) {
+            pendingRegisterByToken.remove(oldPending.token);
+        }
+
+        String token = UUID.randomUUID().toString();
+        PendingRegistrationVerification pending = new PendingRegistrationVerification(
+                normalizedEmail,
+                token,
+                Instant.now().plusSeconds(REGISTER_VERIFY_SECONDS));
+
+        pendingRegisterByEmail.put(normalizedEmail, pending);
+        pendingRegisterByToken.put(token, pending);
+
+        try {
+            sendRegisterVerificationEmail(normalizedEmail, token);
+        } catch (MailException ex) {
+            pendingRegisterByEmail.remove(normalizedEmail);
+            pendingRegisterByToken.remove(token);
+            log.error("[REGISTER VERIFY] Gửi email thất bại tới {}: {}", normalizedEmail, ex.getMessage());
+            throw new BadRequestException("Không thể gửi email xác thực. Vui lòng thử lại sau.");
+        }
+    }
+
+    @Override
+    public boolean isRegistrationEmailVerified(String email) {
+        String normalizedEmail = normalizeEmail(email);
+        cleanupExpiredRegistrationVerifications();
+
+        PendingRegistrationVerification pending = pendingRegisterByEmail.get(normalizedEmail);
+        return pending != null && pending.verified;
+    }
+
+    @Override
     @Transactional
     public UserResponse register(RegisterRequest request) {
+        String normalizedEmail = normalizeEmail(request.getEmail());
+        cleanupExpiredRegistrationVerifications();
+
+        PendingRegistrationVerification pending = pendingRegisterByEmail.get(normalizedEmail);
+        if (pending == null || !pending.verified || pending.expiresAt.isBefore(Instant.now())) {
+            throw new BadRequestException("Vui lòng xác thực email trước khi tạo tài khoản");
+        }
 
         // 1. Xác nhận mật khẩu
         if (!request.getPassword().equals(request.getConfirmPassword())) {
@@ -78,7 +153,7 @@ public class AuthServiceImpl implements AuthService {
         }
 
         // 3. Kiểm tra email tồn tại
-        if (userRepository.existsByEmail(request.getEmail())) {
+        if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
             throw new BadRequestException("Email đã tồn tại");
         }
 
@@ -86,18 +161,15 @@ public class AuthServiceImpl implements AuthService {
         Role roleUser = roleRepository.findByName("ROLE_USER")
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy ROLE_USER"));
 
-        // 5. Tạo token xác thực
-        String verifyToken = UUID.randomUUID().toString();
-
-        // 6. Tạo người dùng (Chỉ chứa thông tin xác thực)
+        // 5. Tạo người dùng (Chỉ chứa thông tin xác thực)
         User user = User.builder()
-                .email(request.getEmail().trim())
+            .email(normalizedEmail)
                 .password(passwordEncoder.encode(request.getPassword()))
                 .fullName(request.getFullName().trim())
                 .roles(Set.of(roleUser))
                 .isActive(true)
-                .isVerified(false)
-                .emailVerificationToken(verifyToken)
+            .isVerified(true)
+            .emailVerificationToken(null)
                 .build();
 
         User savedUser = userRepository.save(user);
@@ -108,13 +180,14 @@ public class AuthServiceImpl implements AuthService {
                 .email(savedUser.getEmail())
                 .fullName(savedUser.getFullName())
                 .phone(request.getPhone()) // Lưu số điện thoại vào bảng Customer
+                .address(request.getAddress())
                 .isActive(true)
                 .build();
 
         Customer savedCustomer = customerRepository.save(customer);
 
-        // 8. Gửi email xác thực
-        sendVerificationEmail(savedUser.getEmail(), verifyToken);
+        pendingRegisterByEmail.remove(normalizedEmail);
+        pendingRegisterByToken.remove(pending.token);
 
         log.info("[ĐĂNG KÝ THÀNH CÔNG] {}", savedUser.getEmail());
 
@@ -184,15 +257,25 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public void verifyEmail(String token) {
-        User user = userRepository.findByEmailVerificationToken(token)
-                .orElseThrow(() -> new BadRequestException(
-                        "Mã xác thực không hợp lệ hoặc đã được sử dụng"));
+        Optional<User> userOptional = userRepository.findByEmailVerificationToken(token);
+        if (userOptional.isPresent()) {
+            User user = userOptional.get();
+            user.setIsVerified(true);
+            user.setEmailVerificationToken(null);
+            userRepository.save(user);
+            log.info("[XÁC THỰC EMAIL] Xác thực tài khoản thành công: {}", user.getEmail());
+            return;
+        }
 
-        user.setIsVerified(true);
-        user.setEmailVerificationToken(null);
-        userRepository.save(user);
+        cleanupExpiredRegistrationVerifications();
+        PendingRegistrationVerification pending = pendingRegisterByToken.get(token);
+        if (pending == null) {
+            throw new BadRequestException("Mã xác thực không hợp lệ hoặc đã hết hạn");
+        }
 
-        log.info("[XÁC THỰC EMAIL] Xác thực thành công: {}", user.getEmail());
+        pending.verified = true;
+        pending.expiresAt = Instant.now().plusSeconds(REGISTER_VERIFIED_HOLD_SECONDS);
+        log.info("[XÁC THỰC EMAIL] Xác thực email đăng ký thành công: {}", pending.email);
     }
 
     // ════════════════════════════════════════════════════════════════
@@ -473,8 +556,37 @@ public class AuthServiceImpl implements AuthService {
         return toUserResponse(user, customer);
     }
 
+    private String normalizeEmail(String email) {
+        return email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private void cleanupExpiredRegistrationVerifications() {
+        Instant now = Instant.now();
+        pendingRegisterByEmail.entrySet().removeIf(entry -> entry.getValue().expiresAt.isBefore(now));
+        pendingRegisterByToken.entrySet().removeIf(entry -> entry.getValue().expiresAt.isBefore(now));
+    }
+
+    private void sendRegisterVerificationEmail(String email, String token) {
+        String encodedEmail = URLEncoder.encode(email, StandardCharsets.UTF_8);
+        String link = frontendUrl + "/verify-email?token=" + token + "&email=" + encodedEmail + "&flow=register";
+
+        SimpleMailMessage msg = new SimpleMailMessage();
+        msg.setTo(email);
+        msg.setSubject("[CoffeeFC] Xác thực email đăng ký");
+        msg.setText(
+                "Xin chào,\n\n" +
+                        "Bạn vừa yêu cầu xác thực email để đăng ký tài khoản.\n\n" +
+                        "Nhấn vào link dưới đây trong 30 giây:\n" +
+                        link + "\n\n" +
+                        "Nếu bạn không thực hiện thao tác này, hãy bỏ qua email này.\n\n" +
+                        "CoffeeFC Team"
+        );
+        mailSender.send(msg);
+    }
+
     private void sendVerificationEmail(String email, String token) {
-        String link = frontendUrl + "/verify-email?token=" + token;
+        String encodedEmail = URLEncoder.encode(email, StandardCharsets.UTF_8);
+        String link = frontendUrl + "/verify-email?token=" + token + "&email=" + encodedEmail;
         SimpleMailMessage msg = new SimpleMailMessage();
         msg.setTo(email);
         msg.setSubject("[CoffeeFC] Xác thực tài khoản của bạn");
