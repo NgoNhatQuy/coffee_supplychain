@@ -179,8 +179,6 @@ public class AuthServiceImpl implements AuthService {
                 .user(savedUser)
                 .email(savedUser.getEmail())
                 .fullName(savedUser.getFullName())
-                .phone(request.getPhone()) // Lưu số điện thoại vào bảng Customer
-                .address(request.getAddress())
                 .isActive(true)
                 .build();
 
@@ -381,6 +379,16 @@ public class AuthServiceImpl implements AuthService {
                 .refreshToken(newRefreshToken)
                 .user(toUserResponse(user, customer))
                 .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public UserResponse getCurrentUserProfile(String email) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
+
+        Customer customer = customerRepository.findByUserId(user.getId()).orElse(null);
+        return toUserResponse(user, customer);
     }
 
     // ════════════════════════════════════════════════════════════════

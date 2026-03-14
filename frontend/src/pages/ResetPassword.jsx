@@ -113,7 +113,7 @@ function ResetPassword() {
                 disabled={!token || submitting}
               />
               <label className="label" htmlFor="new-password">
-                ật khẩu mới
+                Mật khẩu mới
               </label>
             </div>
 
@@ -130,7 +130,7 @@ function ResetPassword() {
                 disabled={!token || submitting}
               />
               <label className="label" htmlFor="confirm-password">
-                Xac nhan mat khau
+                Xác nhận mật khẩu mới
               </label>
             </div>
 
@@ -141,7 +141,7 @@ function ResetPassword() {
                   Đang cập nhật...
                 </>
               ) : (
-                "Cap nhat mat khau"
+                "Cập nhật mật khẩu"
               )}
             </button>
           </form>
