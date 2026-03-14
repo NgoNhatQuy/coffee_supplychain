@@ -20,8 +20,8 @@ public class CustomerResponse {
     private String email;
     private String phone;
     private String address;
-    private LocalDate dateOfBirth;
-    private Gender gender;
+//    private LocalDate dateOfBirth;
+//    private Gender gender;
     private Boolean isActive;
     private LoyaltyResponse loyalty;
     private Set<String> segments;

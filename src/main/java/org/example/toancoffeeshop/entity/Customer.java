@@ -42,12 +42,6 @@ public class Customer {
     @Column(name = "address", length = 255)
     private String address;
 
-    @Column(name = "date_of_birth")
-    private LocalDate dateOfBirth;
-
-    @Enumerated(EnumType.STRING)
-    @Column(name = "gender", length = 10)
-    private Gender gender;
 
     @Builder.Default
     @Column(name = "is_active", nullable = false)

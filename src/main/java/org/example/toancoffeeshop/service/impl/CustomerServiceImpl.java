@@ -60,8 +60,8 @@ public class CustomerServiceImpl implements CustomerService {
                 .email(request.getEmail())
                 .phone(request.getPhone())
                 .address(request.getAddress())
-                .dateOfBirth(request.getDateOfBirth())
-                .gender(request.getGender())
+//                .dateOfBirth(request.getDateOfBirth())
+//                .gender(request.getGender())
                 .isActive(true)
                 .build();
 
@@ -131,8 +131,8 @@ public class CustomerServiceImpl implements CustomerService {
         }
 
         if (request.getAddress()     != null) customer.setAddress(request.getAddress());
-        if (request.getDateOfBirth() != null) customer.setDateOfBirth(request.getDateOfBirth());
-        if (request.getGender()      != null) customer.setGender(request.getGender());
+//        if (request.getDateOfBirth() != null) customer.setDateOfBirth(request.getDateOfBirth());
+//        if (request.getGender()      != null) customer.setGender(request.getGender());
 
         Customer saved = customerRepository.save(customer);
         LoyaltyAccount loyalty = loyaltyAccountRepository.findByCustomerId(id).orElse(null);
@@ -296,8 +296,8 @@ public class CustomerServiceImpl implements CustomerService {
                 .email(c.getEmail())
                 .phone(c.getPhone())
                 .address(c.getAddress())
-                .dateOfBirth(c.getDateOfBirth())
-                .gender(c.getGender())
+//                .dateOfBirth(c.getDateOfBirth())
+//                .gender(c.getGender())
                 .isActive(c.getIsActive())
                 .loyalty(loyalty != null ? toLoyaltyResponse(loyalty) : null)
                 .segments(c.getSegments() == null ? null :

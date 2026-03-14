@@ -22,5 +22,5 @@ public class CreateCustomerRequest {
 
     private String address;
     private LocalDate dateOfBirth;
-    private Gender gender;
+//    private Gender gender;
 }
