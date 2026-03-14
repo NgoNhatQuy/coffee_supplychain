@@ -65,7 +65,7 @@ public class AuthServiceImpl implements AuthService {
     @Value("${app.frontend-url}")
     private String frontendUrl;
 
-    private static final long REGISTER_VERIFY_SECONDS = 30;
+    private static final long REGISTER_VERIFY_SECONDS = 2 * 60;
     private static final long REGISTER_VERIFIED_HOLD_SECONDS = 15 * 60;
 
     private final Map<String, PendingRegistrationVerification> pendingRegisterByEmail = new ConcurrentHashMap<>();
@@ -584,7 +584,7 @@ public class AuthServiceImpl implements AuthService {
         msg.setText(
                 "Xin chào,\n\n" +
                         "Bạn vừa yêu cầu xác thực email để đăng ký tài khoản.\n\n" +
-                        "Nhấn vào link dưới đây trong 30 giây:\n" +
+                        "Nhấn vào link dưới đây trong 2 phút:\n" +
                         link + "\n\n" +
                         "Nếu bạn không thực hiện thao tác này, hãy bỏ qua email này.\n\n" +
                         "CoffeeFC Team"
