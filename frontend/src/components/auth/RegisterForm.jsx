@@ -28,7 +28,7 @@ function RegisterForm({
   const [isSendingVerification, setIsSendingVerification] = useState(false)
   const [verificationState, setVerificationState] = useState('idle')
   const [verificationMessage, setVerificationMessage] = useState('')
-  const [countdown, setCountdown] = useState(30)
+  const [countdown, setCountdown] = useState(120)
 
   const countdownRef = useRef(null)
   const pollingRef = useRef(null)
@@ -70,7 +70,7 @@ function RegisterForm({
     stopPolling()
     setVerificationState('idle')
     setVerificationMessage('')
-    setCountdown(30)
+    setCountdown(120)
   }
 
   const validateVerificationFields = () => {
@@ -89,15 +89,15 @@ function RegisterForm({
   const startWaitingVerification = (targetEmail) => {
     stopPolling()
     setVerificationState('waiting')
-    setVerificationMessage('Đã gửi mail xác thực. Vui lòng bấm link trong 30 giây.')
-    setCountdown(30)
+    setVerificationMessage('Đã gửi mail xác thực. Vui lòng bấm link trong 120 giây.')
+    setCountdown(120)
 
     countdownRef.current = setInterval(() => {
       setCountdown((prev) => {
         if (prev <= 1) {
           stopPolling()
           setVerificationState('failed')
-          setVerificationMessage('Quá 30 giây chưa xác thực. Vui lòng gửi lại mail.')
+          setVerificationMessage('Quá 120 giây chưa xác thực. Vui lòng gửi lại mail.')
           return 0
         }
         return prev - 1
@@ -115,7 +115,7 @@ function RegisterForm({
       } catch {
         // ignore polling errors
       }
-    }, 3000)
+    }, 12000)
   }
 
   const handleSendVerification = async () => {
