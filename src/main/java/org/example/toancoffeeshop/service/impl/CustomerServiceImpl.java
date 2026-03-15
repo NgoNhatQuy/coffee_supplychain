@@ -198,6 +198,22 @@ public class CustomerServiceImpl implements CustomerService {
         return toLoyaltyResponse(loyalty);
     }
 
+    @Override
+    public LoyaltyResponse getMyLoyalty(String email) {
+
+        Customer customer = customerRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("Customer", "email", email));
+
+        LoyaltyAccount loyalty = loyaltyRepository.findByCustomerId(customer.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("LoyaltyAccount", "customerId", customer.getId()));
+
+        return new LoyaltyResponse(
+                customer.getId(),
+                loyalty.getPoints(),
+                loyalty.getTier()
+        );
+    }
+
     // ════════════════════════════════════════════════════════════════
     //  SEGMENT
     // ════════════════════════════════════════════════════════════════

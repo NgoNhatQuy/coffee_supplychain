@@ -104,12 +104,12 @@ public class CustomerController {
     /**
      * GET /api/customers
      * Tìm kiếm & lọc customer
-     *
+     * <p>
      * Params:
-     *   keyword   — tìm theo tên / email / phone
-     *   tier      — lọc theo loyalty tier (BRONZE/SILVER/GOLD/PLATINUM)
-     *   segmentId — lọc theo segment
-     *   page, size, sort
+     * keyword   — tìm theo tên / email / phone
+     * tier      — lọc theo loyalty tier (BRONZE/SILVER/GOLD/PLATINUM)
+     * segmentId — lọc theo segment
+     * page, size, sort
      */
     @GetMapping
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_STAFF')")
@@ -130,10 +130,10 @@ public class CustomerController {
     /**
      * GET /api/customers/{id}/orders
      * Xem lịch sử đơn hàng của customer
-     *
+     * <p>
      * Params:
-     *   status — lọc theo trạng thái đơn hàng (PENDING/CONFIRMED/COMPLETED/...)
-     *   page, size
+     * status — lọc theo trạng thái đơn hàng (PENDING/CONFIRMED/COMPLETED/...)
+     * page, size
      */
     @GetMapping("/{id}/orders")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_STAFF')")
@@ -160,6 +160,25 @@ public class CustomerController {
         return ResponseEntity.ok(
                 ApiResponse.success("Thông tin loyalty", customerService.getLoyalty(id)));
     }
+    // ════════════════════════════════════════════════════════════════
+    //  CUSTOMER SELF - LOYALTY
+    // ════════════════════════════════════════════════════════════════
+
+    /**
+     * GET /api/customers/me/loyalty
+     * Customer tự xem loyalty tier & điểm của mình
+     */
+    @GetMapping("/me/loyalty")
+    @PreAuthorize("hasAnyAuthority('ROLE_CUSTOMER','ROLE_USER')")
+    public ResponseEntity<ApiResponse<LoyaltyResponse>> getMyLoyalty(Authentication authentication) {
+
+        String email = authentication.getName(); // email từ JWT
+
+        LoyaltyResponse loyalty = customerService.getMyLoyalty(email);
+
+        return ResponseEntity.ok(ApiResponse.success("Thông tin loyalty của bạn", loyalty));
+    }
+
 
     // ════════════════════════════════════════════════════════════════
     //  SEGMENT

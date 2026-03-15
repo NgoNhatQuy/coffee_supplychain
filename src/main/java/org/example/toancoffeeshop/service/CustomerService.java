@@ -26,8 +26,10 @@ public interface CustomerService {
     // ── Order History ──
     Page<OrderResponse> getOrderHistory(Long customerId, OrderStatus status, Pageable pageable);
     Page<OrderResponse> getMyOrderHistory(String email, OrderStatus status, Pageable pageable);
+
     // ── Loyalty ──
     LoyaltyResponse getLoyalty(Long customerId);
+    LoyaltyResponse getMyLoyalty(String email);
 
     // ── Segment ──
     Page<SegmentResponse> getAllSegments(Pageable pageable);
