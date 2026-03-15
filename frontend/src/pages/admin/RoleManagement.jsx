@@ -1,335 +1,413 @@
 import { useState, useEffect, useCallback } from 'react'
-import {
-  getAllRoles, getRoleById, createRole, updateRole, deleteRole,
-  assignPermissionsToRole, getAllPermissions, createPermission,
-} from '../../services/roleApi'
+import { getAllUsers, adminCreateUser, lockUser, unlockUser, assignRolesToUser } from '../../services/userApi'
+import { getAllRoles } from '../../services/roleApi'
+import { getAuth } from '../../services/authStorage'
+import { LuUsers, LuUserCheck, LuLock, LuChevronDown } from 'react-icons/lu'
 
-function RoleManagement() {
-  const [roles, setRoles] = useState([])
-  const [permissions, setPermissions] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [msg, setMsg] = useState({ text: '', type: '' })
+function UserManagement() {
+    const [users, setUsers] = useState([])
+    const [roles, setRoles] = useState([])
+    const [loading, setLoading] = useState(true)
+    const [msg, setMsg] = useState({ text: '', type: '' })
 
-  // Selected role
-  const [selectedRole, setSelectedRole] = useState(null)
-  const [rolePermIds, setRolePermIds] = useState([])
-  const [saving, setSaving] = useState(false)
+    // Filters
+    const [search, setSearch] = useState('')
+    const [roleFilter, setRoleFilter] = useState('')
 
-  // Create role modal
-  const [showCreateRole, setShowCreateRole] = useState(false)
-  const [newRole, setNewRole] = useState({ name: '', description: '' })
-  const [creatingRole, setCreatingRole] = useState(false)
+    // Create user modal
+    const [showCreate, setShowCreate] = useState(false)
+    const [createForm, setCreateForm] = useState({
+        fullName: '', email: '', password: '', phone: '', address: '', roleNames: [],
+    })
+    const [creating, setCreating] = useState(false)
 
-  // Edit role modal
-  const [showEditRole, setShowEditRole] = useState(false)
-  const [editRole, setEditRole] = useState({ name: '', description: '' })
-  const [editingRole, setEditingRole] = useState(false)
+    // Assign role modal
+    const [showAssign, setShowAssign] = useState(false)
+    const [assignUser, setAssignUser] = useState(null)
+    const [selectedRoleIds, setSelectedRoleIds] = useState([])
+    const [assignDropdownOpen, setAssignDropdownOpen] = useState(false)
+    const [assigning, setAssigning] = useState(false)
 
-  // Create permission modal
-  const [showCreatePerm, setShowCreatePerm] = useState(false)
-  const [newPerm, setNewPerm] = useState({ name: '', description: '' })
-  const [creatingPerm, setCreatingPerm] = useState(false)
+    const currentUser = getAuth()?.user
 
-  const loadData = useCallback(async () => {
-    try {
-      const [rolesData, permsData] = await Promise.all([getAllRoles(), getAllPermissions()])
-      setRoles(rolesData || [])
-      setPermissions(permsData || [])
-    } catch {
-      setMsg({ text: 'Không thể tải dữ liệu.', type: 'danger' })
-    } finally {
-      setLoading(false)
+    const loadData = useCallback(async () => {
+        try {
+            const [usersData, rolesData] = await Promise.all([getAllUsers(), getAllRoles()])
+            setUsers(usersData || [])
+            setRoles(rolesData || [])
+        } catch {
+            setMsg({ text: 'Không thể tải dữ liệu.', type: 'danger' })
+        } finally {
+            setLoading(false)
+        }
+    }, [])
+
+    useEffect(() => {
+        loadData()
+    }, [loadData])
+
+    // ── Filters ──
+    const filtered = users.filter((u) => {
+        const matchSearch =
+            !search ||
+            u.fullName?.toLowerCase().includes(search.toLowerCase()) ||
+            u.email?.toLowerCase().includes(search.toLowerCase())
+        const matchRole = !roleFilter || (u.roles && u.roles.includes(roleFilter))
+        return matchSearch && matchRole
+    })
+
+    // ── Create User ──
+    const handleCreate = async (e) => {
+        e.preventDefault()
+        setCreating(true)
+        try {
+            await adminCreateUser(createForm)
+            setShowCreate(false)
+            setCreateForm({ fullName: '', email: '', password: '', phone: '', address: '', roleNames: [] })
+            setMsg({ text: 'Tạo user thành công!', type: 'success' })
+            await loadData()
+        } catch (err) {
+            setMsg({ text: err.response?.data?.message || 'Tạo user thất bại.', type: 'danger' })
+        } finally {
+            setCreating(false)
+        }
     }
-  }, [])
 
-  useEffect(() => {
-    loadData()
-  }, [loadData])
-
-  const handleSelectRole = async (role) => {
-    try {
-      const detail = await getRoleById(role.id)
-      setSelectedRole(detail)
-      setRolePermIds((detail.permissions || []).map((p) => p.id))
-    } catch {
-      setMsg({ text: 'Không thể tải chi tiết role.', type: 'danger' })
+    // ── Lock / Unlock ──
+    const handleToggleLock = async (user) => {
+        try {
+            if (user.isActive) {
+                await lockUser(user.id)
+                setMsg({ text: `Đã khóa tài khoản ${user.email}`, type: 'warning' })
+            } else {
+                await unlockUser(user.id)
+                setMsg({ text: `Đã mở khóa tài khoản ${user.email}`, type: 'success' })
+            }
+            await loadData()
+        } catch (err) {
+            setMsg({ text: err.response?.data?.message || 'Thao tác thất bại.', type: 'danger' })
+        }
     }
-  }
 
-  const togglePerm = (permId) => {
-    setRolePermIds((prev) =>
-      prev.includes(permId) ? prev.filter((id) => id !== permId) : [...prev, permId],
-    )
-  }
-
-  const handleSavePermissions = async () => {
-    setSaving(true)
-    try {
-      const updated = await assignPermissionsToRole(selectedRole.id, rolePermIds)
-      setSelectedRole(updated)
-      setMsg({ text: `Cập nhật permission cho ${selectedRole.name} thành công!`, type: 'success' })
-    } catch (err) {
-      setMsg({ text: err.response?.data?.message || 'Lưu thất bại.', type: 'danger' })
-    } finally {
-      setSaving(false)
+    // ── Assign Roles ──
+    const openAssignModal = (user) => {
+        setAssignUser(user)
+        const currentRoleIds = roles
+            .filter((r) => user.roles?.includes(r.name))
+            .map((r) => r.id)
+        setSelectedRoleIds(currentRoleIds)
+        setAssignDropdownOpen(false)
+        setShowAssign(true)
     }
-  }
 
-  const handleCreateRole = async (e) => {
-    e.preventDefault()
-    setCreatingRole(true)
-    try {
-      await createRole(newRole)
-      setShowCreateRole(false)
-      setNewRole({ name: '', description: '' })
-      setMsg({ text: 'Tạo role thành công!', type: 'success' })
-      await loadData()
-    } catch (err) {
-      setMsg({ text: err.response?.data?.message || 'Tạo role thất bại.', type: 'danger' })
-    } finally {
-      setCreatingRole(false)
+    const isSelf = (user) => user?.email === currentUser?.email
+
+    const handleAssign = async () => {
+        if (isSelf(assignUser)) {
+            const adminRole = roles.find((r) => r.name === 'ROLE_ADMIN')
+            if (adminRole && !selectedRoleIds.includes(adminRole.id)) {
+                setMsg({ text: 'Không thể bỏ ROLE_ADMIN khỏi chính bạn!', type: 'danger' })
+                setAssigning(false)
+                return
+            }
+        }
+        setAssigning(true)
+        try {
+            await assignRolesToUser(assignUser.id, selectedRoleIds)
+            setShowAssign(false)
+            setMsg({ text: `Cập nhật role cho ${assignUser.email} thành công!`, type: 'success' })
+            await loadData()
+        } catch (err) {
+            setMsg({ text: err.response?.data?.message || 'Gán role thất bại.', type: 'danger' })
+        } finally {
+            setAssigning(false)
+        }
     }
-  }
 
-  const openEditRole = () => {
-    if (!selectedRole) return
-    setEditRole({ name: selectedRole.name, description: selectedRole.description || '' })
-    setShowEditRole(true)
-  }
-
-  const handleEditRole = async (e) => {
-    e.preventDefault()
-    setEditingRole(true)
-    try {
-      const updated = await updateRole(selectedRole.id, editRole)
-      setSelectedRole(updated)
-      setShowEditRole(false)
-      setMsg({ text: 'Cập nhật role thành công!', type: 'success' })
-      await loadData()
-    } catch (err) {
-      setMsg({ text: err.response?.data?.message || 'Cập nhật role thất bại.', type: 'danger' })
-    } finally {
-      setEditingRole(false)
+    const toggleRoleId = (id) => {
+        // Prevent removing ROLE_ADMIN from self
+        if (isSelf(assignUser)) {
+            const adminRole = roles.find((r) => r.name === 'ROLE_ADMIN')
+            if (adminRole && adminRole.id === id && selectedRoleIds.includes(id)) {
+                setMsg({ text: 'Không thể bỏ ROLE_ADMIN khỏi chính bạn!', type: 'danger' })
+                return
+            }
+        }
+        setSelectedRoleIds((prev) =>
+            prev.includes(id) ? prev.filter((r) => r !== id) : [...prev, id],
+        )
     }
-  }
 
-  const handleDeleteRole = async () => {
-    if (!selectedRole) return
-    if (!window.confirm(`Xóa role "${selectedRole.name}"? Thao tác này không thể hoàn tác.`)) return
-    try {
-      await deleteRole(selectedRole.id)
-      setSelectedRole(null)
-      setRolePermIds([])
-      setMsg({ text: 'Xóa role thành công!', type: 'success' })
-      await loadData()
-    } catch (err) {
-      setMsg({ text: err.response?.data?.message || 'Xóa role thất bại.', type: 'danger' })
+    const handleCreateRoleChange = (roleName) => {
+        setCreateForm((prev) => ({
+            ...prev,
+            roleNames: roleName ? [roleName] : [],
+        }))
     }
-  }
 
-  const handleCreatePerm = async (e) => {
-    e.preventDefault()
-    setCreatingPerm(true)
-    try {
-      await createPermission(newPerm)
-      setShowCreatePerm(false)
-      setNewPerm({ name: '', description: '' })
-      setMsg({ text: 'Tạo permission thành công!', type: 'success' })
-      await loadData()
-    } catch (err) {
-      setMsg({ text: err.response?.data?.message || 'Tạo permission thất bại.', type: 'danger' })
-    } finally {
-      setCreatingPerm(false)
+    const formatDate = (dateStr) => {
+        if (!dateStr) return '—'
+        return new Date(dateStr).toLocaleDateString('vi-VN')
     }
-  }
 
-  if (loading) {
-    return <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--cf-text-muted)' }}>Đang tải...</div>
-  }
+    const selectedRoleNames = roles
+        .filter((r) => selectedRoleIds.includes(r.id))
+        .map((r) => r.name)
 
-  return (
-    <>
-      {msg.text && (
-        <div className={`cf-alert ${msg.type}`}>
-          <span>{msg.text}</span>
-          <button className="cf-alert-close" onClick={() => setMsg({ text: '', type: '' })}>×</button>
-        </div>
-      )}
+    if (loading) {
+        return <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--cf-text-muted)' }}>Đang tải...</div>
+    }
 
-      <div style={{ display: 'grid', gridTemplateColumns: '340px 1fr', gap: '1.5rem', alignItems: 'start' }}>
-        {/* ── Left: Roles ── */}
-        <div className="cf-card">
-          <div className="cf-card-header">
-            <h6>Roles</h6>
-            <button className="cf-btn primary sm" onClick={() => setShowCreateRole(true)}>+ Tạo Role</button>
-          </div>
-          {roles.length === 0 ? (
-            <div className="cf-card-body" style={{ textAlign: 'center', color: 'var(--cf-text-muted)' }}>Chưa có role nào.</div>
-          ) : (
-            roles.map((r) => (
-              <div
-                key={r.id}
-                className={`cf-list-item ${selectedRole?.id === r.id ? 'active' : ''}`}
-                onClick={() => handleSelectRole(r)}
-              >
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{r.name}</div>
-                  {r.description && <div style={{ fontSize: '0.8rem', color: 'var(--cf-text-muted)' }}>{r.description}</div>}
+    return (
+        <>
+            {/* Alert */}
+            {msg.text && (
+                <div className={`cf-alert ${msg.type}`}>
+                    <span>{msg.text}</span>
+                    <button className="cf-alert-close" onClick={() => setMsg({ text: '', type: '' })}>×</button>
                 </div>
-                <span className="cf-badge role">{r.permissions?.length || 0}</span>
-              </div>
-            ))
-          )}
-        </div>
+            )}
 
-        {/* ── Right: Permissions ── */}
-        <div className="cf-card">
-          {selectedRole ? (
-            <>
-              <div className="cf-card-header">
-                <div>
-                  <span style={{ fontWeight: 600 }}>Permissions cho: </span>
-                  <span className="cf-badge role">{selectedRole.name}</span>
+            {/* Stats row */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+                <div className="stat-card">
+                    <div className="stat-icon primary"><LuUsers size={22} /></div>
+                    <div className="stat-info">
+                        <h3>{users.length}</h3>
+                        <p>Tổng thành viên</p>
+                    </div>
                 </div>
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
-                  <button className="cf-btn outline sm" onClick={openEditRole}>Sửa Role</button>
-                  <button className="cf-btn danger sm" onClick={handleDeleteRole}>Xóa Role</button>
+                <div className="stat-card">
+                    <div className="stat-icon success"><LuUserCheck size={22} /></div>
+                    <div className="stat-info">
+                        <h3>{users.filter((u) => u.isActive).length}</h3>
+                        <p>Đang hoạt động</p>
+                    </div>
                 </div>
-              </div>
-              <div className="cf-card-body">
-                {permissions.length === 0 ? (
-                  <p style={{ color: 'var(--cf-text-muted)' }}>Chưa có permission nào trong hệ thống.</p>
-                ) : (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '0.75rem' }}>
-                    {permissions.map((p) => (
-                      <label key={p.id} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.6rem 0.75rem', background: rolePermIds.includes(p.id) ? 'rgba(125,77,39,0.06)' : 'transparent', borderRadius: '8px', cursor: 'pointer', border: '1px solid #f0e8e0' }}>
-                        <span className="cf-switch">
-                          <input type="checkbox" checked={rolePermIds.includes(p.id)} onChange={() => togglePerm(p.id)} />
-                          <span className="cf-switch-slider" />
-                        </span>
-                        <div>
-                          <div style={{ fontWeight: 600, fontSize: '0.85rem' }}>{p.name}</div>
-                          {p.description && <div style={{ fontSize: '0.75rem', color: 'var(--cf-text-muted)' }}>{p.description}</div>}
+                <div className="stat-card">
+                    <div className="stat-icon danger"><LuLock size={22} /></div>
+                    <div className="stat-info">
+                        <h3>{users.filter((u) => !u.isActive).length}</h3>
+                        <p>Đã bị khóa</p>
+                    </div>
+                </div>
+            </div>
+
+            {/* User Table Card */}
+            <div className="cf-card">
+                <div className="cf-card-header">
+                    <h5>Danh sách thành viên</h5>
+                    <button className="cf-btn primary" onClick={() => setShowCreate(true)}>+ Thêm User</button>
+                </div>
+
+                {/* Search / Filter */}
+                <div className="cf-search-bar">
+                    <input
+                        className="cf-input"
+                        style={{ maxWidth: 300 }}
+                        placeholder="Tìm theo tên hoặc email..."
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                    />
+                    <select className="cf-select" value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)}>
+                        <option value="">Tất cả Role</option>
+                        {roles.map((r) => (
+                            <option key={r.id} value={r.name}>{r.name}</option>
+                        ))}
+                    </select>
+                </div>
+
+                {/* Table */}
+                <div style={{ overflowX: 'auto' }}>
+                    <table className="cf-table">
+                        <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Họ tên</th>
+                            <th>Email</th>
+                            <th>Role</th>
+                            <th>Trạng thái</th>
+                            <th>Verified</th>
+                            <th>Ngày tạo</th>
+                            <th>Hành động</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {filtered.length === 0 ? (
+                            <tr>
+                                <td colSpan={8} style={{ textAlign: 'center', color: 'var(--cf-text-muted)', padding: '2rem' }}>
+                                    Không tìm thấy user nào.
+                                </td>
+                            </tr>
+                        ) : (
+                            filtered.map((u, idx) => (
+                                <tr key={u.id}>
+                                    <td>{idx + 1}</td>
+                                    <td style={{ fontWeight: 500 }}>{u.fullName || '—'}</td>
+                                    <td>{u.email}</td>
+                                    <td>
+                                        {u.roles?.map((r) => (
+                                            <span key={r} className="cf-badge role" style={{ marginRight: '0.25rem' }}>{r}</span>
+                                        ))}
+                                    </td>
+                                    <td>
+                      <span className={`cf-badge ${u.isActive ? 'active' : 'locked'}`}>
+                        {u.isActive ? 'Active' : 'Locked'}
+                      </span>
+                                    </td>
+                                    <td>
+                      <span className={`cf-badge ${u.isVerified ? 'verified' : 'unverified'}`}>
+                        {u.isVerified ? 'Đã xác thực' : 'Chưa'}
+                      </span>
+                                    </td>
+                                    <td>{formatDate(u.createdAt)}</td>
+                                    <td>
+                                        <div style={{ display: 'flex', gap: '0.4rem' }}>
+                                            <button className="cf-btn outline sm" onClick={() => openAssignModal(u)}>Gán Role</button>
+                                            {!isSelf(u) && (
+                                                <button
+                                                    className={`cf-btn sm ${u.isActive ? 'danger' : 'success'}`}
+                                                    onClick={() => handleToggleLock(u)}
+                                                >
+                                                    {u.isActive ? 'Khóa' : 'Mở khóa'}
+                                                </button>
+                                            )}
+                                        </div>
+                                    </td>
+                                </tr>
+                            ))
+                        )}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            {/* ── Create User Modal ── */}
+            {showCreate && (
+                <div className="cf-modal-backdrop" onClick={() => setShowCreate(false)}>
+                    <div className="cf-modal" onClick={(e) => e.stopPropagation()}>
+                        <div className="cf-modal-header">
+                            <h4>Thêm User mới</h4>
+                            <button className="cf-modal-close" aria-label="Đóng" onClick={() => setShowCreate(false)}>×</button>
                         </div>
-                      </label>
-                    ))}
-                  </div>
-                )}
+                        <form onSubmit={handleCreate}>
+                            <div className="cf-modal-body">
+                                <div className="cf-form-group">
+                                    <label className="cf-form-label">Họ và tên *</label>
+                                    <input className="cf-input" required value={createForm.fullName}
+                                           onChange={(e) => setCreateForm({ ...createForm, fullName: e.target.value })} />
+                                </div>
+                                <div className="cf-form-group">
+                                    <label className="cf-form-label">Email *</label>
+                                    <input className="cf-input" type="email" required value={createForm.email}
+                                           onChange={(e) => setCreateForm({ ...createForm, email: e.target.value })} />
+                                </div>
+                                <div className="cf-form-group">
+                                    <label className="cf-form-label">Mật khẩu *</label>
+                                    <input className="cf-input" type="password" required value={createForm.password}
+                                           onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })} />
+                                </div>
+                                <div className="cf-form-grid-2">
+                                    <div className="cf-form-group">
+                                        <label className="cf-form-label">Số điện thoại</label>
+                                        <input className="cf-input" value={createForm.phone}
+                                               onChange={(e) => setCreateForm({ ...createForm, phone: e.target.value })} />
+                                    </div>
+                                    <div className="cf-form-group">
+                                        <label className="cf-form-label">Địa chỉ</label>
+                                        <input className="cf-input" value={createForm.address}
+                                               onChange={(e) => setCreateForm({ ...createForm, address: e.target.value })} />
+                                    </div>
+                                </div>
+                                <div className="cf-form-group">
+                                    <label className="cf-form-label">Roles</label>
+                                    <select
+                                        className="cf-select"
+                                        value={createForm.roleNames[0] || ''}
+                                        onChange={(e) => handleCreateRoleChange(e.target.value)}
+                                    >
+                                        <option value="">Chọn role</option>
+                                        {roles.map((r) => (
+                                            <option key={r.id} value={r.name}>{r.name}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                            </div>
+                            <div className="cf-modal-footer">
+                                <button type="button" className="cf-btn outline" onClick={() => setShowCreate(false)}>Hủy</button>
+                                <button type="submit" className="cf-btn primary" disabled={creating}>
+                                    {creating ? 'Đang tạo...' : 'Tạo User'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
 
-                <div style={{ borderTop: '1px solid var(--cf-border)', marginTop: '1.25rem', paddingTop: '1rem', display: 'flex', gap: '0.75rem' }}>
-                  <button className="cf-btn primary" disabled={saving} onClick={handleSavePermissions}>
-                    {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
-                  </button>
-                  <button className="cf-btn outline" onClick={() => setShowCreatePerm(true)}>+ Tạo Permission mới</button>
-                </div>
-              </div>
-            </>
-          ) : (
-            <div className="cf-card-body" style={{ textAlign: 'center', color: 'var(--cf-text-muted)', padding: '3rem 1.5rem' }}>
-              <p style={{ marginBottom: '1rem' }}>← Chọn một Role bên trái để xem và quản lý permissions.</p>
-              <button className="cf-btn outline" onClick={() => setShowCreatePerm(true)}>+ Tạo Permission mới</button>
-            </div>
-          )}
-        </div>
-      </div>
+            {/* ── Assign Roles Modal ── */}
+            {showAssign && (
+                <div className="cf-modal-backdrop" onClick={() => setShowAssign(false)}>
+                    <div className="cf-modal" onClick={(e) => e.stopPropagation()}>
+                        <div className="cf-modal-header">
+                            <h4>Gán Role — {assignUser?.email}</h4>
+                            <button className="cf-modal-close" aria-label="Đóng" onClick={() => { setAssignDropdownOpen(false); setShowAssign(false) }}>×</button>
+                        </div>
+                        <div className="cf-modal-body">
+                            <div className="cf-form-group" style={{ marginBottom: 0 }}>
+                                <label className="cf-form-label">Roles</label>
+                                <div className="cf-multiselect">
+                                    <button
+                                        type="button"
+                                        className="cf-multiselect-trigger"
+                                        onClick={() => setAssignDropdownOpen((prev) => !prev)}
+                                        aria-expanded={assignDropdownOpen}
+                                        aria-haspopup="listbox"
+                                    >
+                    <span className="cf-multiselect-value">
+                      {selectedRoleNames.length > 0 ? selectedRoleNames.join(', ') : 'Chọn role'}
+                    </span>
+                                        <LuChevronDown size={16} />
+                                    </button>
 
-      {/* ── Create Role Modal ── */}
-      {showCreateRole && (
-        <div className="cf-modal-backdrop" onClick={() => setShowCreateRole(false)}>
-          <div className="cf-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="cf-modal-header">
-              <h4>Tạo Role mới</h4>
-              <button className="cf-modal-close" onClick={() => setShowCreateRole(false)}>×</button>
-            </div>
-            <form onSubmit={handleCreateRole}>
-              <div className="cf-modal-body">
-                <div className="cf-form-group">
-                  <label className="cf-form-label">Tên Role *</label>
-                  <input className="cf-input" required placeholder="VD: ROLE_MANAGER" value={newRole.name}
-                    onChange={(e) => setNewRole({ ...newRole, name: e.target.value })} />
-                </div>
-                <div className="cf-form-group">
-                  <label className="cf-form-label">Mô tả</label>
-                  <input className="cf-input" placeholder="Mô tả vai trò" value={newRole.description}
-                    onChange={(e) => setNewRole({ ...newRole, description: e.target.value })} />
-                </div>
-              </div>
-              <div className="cf-modal-footer">
-                <button type="button" className="cf-btn outline" onClick={() => setShowCreateRole(false)}>Hủy</button>
-                <button type="submit" className="cf-btn primary" disabled={creatingRole}>
-                  {creatingRole ? 'Đang tạo...' : 'Tạo Role'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+                                    {assignDropdownOpen && (
+                                        <div className="cf-multiselect-menu" role="listbox" aria-multiselectable="true">
+                                            {roles.map((r) => (
+                                                <label key={r.id} className="cf-multiselect-option">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={selectedRoleIds.includes(r.id)}
+                                                        onChange={() => toggleRoleId(r.id)}
+                                                    />
+                                                    <div>
+                                                        <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{r.name}</div>
+                                                        {r.description && <div style={{ fontSize: '0.8rem', color: 'var(--cf-text-muted)' }}>{r.description}</div>}
+                                                    </div>
+                                                </label>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
 
-      {/* ── Edit Role Modal ── */}
-      {showEditRole && (
-        <div className="cf-modal-backdrop" onClick={() => setShowEditRole(false)}>
-          <div className="cf-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="cf-modal-header">
-              <h4>Sửa Role</h4>
-              <button className="cf-modal-close" onClick={() => setShowEditRole(false)}>×</button>
-            </div>
-            <form onSubmit={handleEditRole}>
-              <div className="cf-modal-body">
-                <div className="cf-form-group">
-                  <label className="cf-form-label">Tên Role *</label>
-                  <input className="cf-input" required value={editRole.name}
-                    onChange={(e) => setEditRole({ ...editRole, name: e.target.value })} />
+                                {selectedRoleNames.length > 0 && (
+                                    <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', marginTop: '0.65rem' }}>
+                                        {selectedRoleNames.map((name) => (
+                                            <span key={name} className="cf-badge role">{name}</span>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                        <div className="cf-modal-footer">
+                            <button className="cf-btn outline" onClick={() => { setAssignDropdownOpen(false); setShowAssign(false) }}>Hủy</button>
+                            <button className="cf-btn primary" disabled={assigning} onClick={handleAssign}>
+                                {assigning ? 'Đang lưu...' : 'Lưu thay đổi'}
+                            </button>
+                        </div>
+                    </div>
                 </div>
-                <div className="cf-form-group">
-                  <label className="cf-form-label">Mô tả</label>
-                  <input className="cf-input" value={editRole.description}
-                    onChange={(e) => setEditRole({ ...editRole, description: e.target.value })} />
-                </div>
-              </div>
-              <div className="cf-modal-footer">
-                <button type="button" className="cf-btn outline" onClick={() => setShowEditRole(false)}>Hủy</button>
-                <button type="submit" className="cf-btn primary" disabled={editingRole}>
-                  {editingRole ? 'Đang lưu...' : 'Cập nhật'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ── Create Permission Modal ── */}
-      {showCreatePerm && (
-        <div className="cf-modal-backdrop" onClick={() => setShowCreatePerm(false)}>
-          <div className="cf-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="cf-modal-header">
-              <h4>Tạo Permission mới</h4>
-              <button className="cf-modal-close" onClick={() => setShowCreatePerm(false)}>×</button>
-            </div>
-            <form onSubmit={handleCreatePerm}>
-              <div className="cf-modal-body">
-                <div className="cf-form-group">
-                  <label className="cf-form-label">Tên Permission *</label>
-                  <input className="cf-input" required placeholder="VD: user:read, product:create" value={newPerm.name}
-                    onChange={(e) => setNewPerm({ ...newPerm, name: e.target.value })} />
-                </div>
-                <div className="cf-form-group">
-                  <label className="cf-form-label">Mô tả</label>
-                  <input className="cf-input" placeholder="Mô tả quyền" value={newPerm.description}
-                    onChange={(e) => setNewPerm({ ...newPerm, description: e.target.value })} />
-                </div>
-              </div>
-              <div className="cf-modal-footer">
-                <button type="button" className="cf-btn outline" onClick={() => setShowCreatePerm(false)}>Hủy</button>
-                <button type="submit" className="cf-btn primary" disabled={creatingPerm}>
-                  {creatingPerm ? 'Đang tạo...' : 'Tạo Permission'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-    </>
-  )
+            )}
+        </>
+    )
 }
 
-export default RoleManagement
+export default UserManagement
