@@ -5,11 +5,14 @@ import org.example.toancoffeeshop.dto.response.AuthResponse;
 import org.example.toancoffeeshop.dto.response.UserResponse;
 
 public interface AuthService {
+    void requestRegistrationVerification(String email);
+    boolean isRegistrationEmailVerified(String email);
     UserResponse register(RegisterRequest request);
     UserResponse adminCreateUser(AdminCreateUserRequest request);
     AuthResponse login(LoginRequest request);
     void logout(String refreshToken);
     AuthResponse refreshToken(String refreshToken);
+    UserResponse getCurrentUserProfile(String email);
     void changePassword(String email, ChangePasswordRequest request);
     UserResponse updateAccount(String email, UpdateAccountRequest request);
     void forgotPassword(ForgotPasswordRequest request);

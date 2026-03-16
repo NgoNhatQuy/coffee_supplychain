@@ -1,102 +1,122 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || ''
+import api from './api'
 
-const LOGIN_PATH = import.meta.env.VITE_AUTH_LOGIN_PATH || '/api/auth/login'
-const REGISTER_PATH = import.meta.env.VITE_AUTH_REGISTER_PATH || '/api/auth/register'
-
-const getFullUrl = (path) => {
-  if (!API_BASE_URL) {
-    return path
+const extractError = (error) => {
+  const data = error.response?.data
+  if (data?.data && typeof data.data === 'object') {
+    const messages = Object.values(data.data).filter((v) => typeof v === 'string' && v.trim())
+    if (messages.length) return messages.join('. ')
   }
-
-  const normalizedBase = API_BASE_URL.endsWith('/') ? API_BASE_URL.slice(0, -1) : API_BASE_URL
-  const normalizedPath = path.startsWith('/') ? path : `/${path}`
-  return normalizedBase + normalizedPath
-}
-
-const getErrorMessage = (payload) => {
-  if (!payload) {
-    return 'Yêu cầu thất bại.'
-  }
-
-  if (payload.message) {
-    return payload.message
-  }
-
-  if (payload.data && typeof payload.data === 'object') {
-    const firstError = Object.values(payload.data).find((value) => typeof value === 'string' && value.trim())
-    if (firstError) {
-      return firstError
-    }
-  }
-
-  if (payload.error) {
-    return payload.error
-  }
-
-  return 'Yêu cầu thất bại.'
-}
-
-const postData = async (path, body) => {
-  const response = await fetch(getFullUrl(path), {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(body),
-  })
-
-  const payload = await response.json().catch(() => null)
-
-  if (!response.ok) {
-    throw new Error(getErrorMessage(payload))
-  }
-
-  return payload || {}
+  if (data?.message) return data.message
+  if (data?.error) return data.error
+  return error.message || 'Yêu cầu thất bại.'
 }
 
 export const loginRequest = async ({ email, password }) => {
-  const payload = await postData(LOGIN_PATH, {
-    email,
-    password,
-  })
+  try {
+    const { data: payload } = await api.post('/api/auth/login', { email, password })
+    const data = payload.data || payload
 
-  const data = payload.data || payload
-
-  let accessToken = ''
-  let refreshToken = ''
-  let user = null
-
-  if (data.accessToken) {
-    accessToken = data.accessToken
-  } else if (data.token) {
-    accessToken = data.token
-  }
-
-  if (data.refreshToken) {
-    refreshToken = data.refreshToken
-  }
-
-  if (data.user) {
-    user = data.user
-  }
-
-  return {
-    message: payload.message || '',
-    accessToken,
-    refreshToken,
-    user,
+    return {
+      message: payload.message || '',
+      accessToken: data.accessToken || data.token || '',
+      refreshToken: data.refreshToken || '',
+      user: data.user || null,
+    }
+  } catch (error) {
+    throw new Error(extractError(error))
   }
 }
 
-export const registerRequest = async ({ email, password, fullName }) => {
-  const payload = await postData(REGISTER_PATH, {
-    email,
-    password,
-    fullName,
-  })
+export const registerRequest = async ({ email, password, confirmPassword, fullName, phone, address }) => {
+  try {
+    const { data: payload } = await api.post('/api/auth/register', {
+      email,
+      password,
+      confirmPassword,
+      fullName,
+      phone,
+      address,
+    })
 
-  return {
-    message: payload.message || 'Đăng ký thành công.',
-    data: payload.data || null,
+    return {
+      message: payload.message || 'Đăng ký thành công.',
+      data: payload.data || null,
+    }
+  } catch (error) {
+    throw new Error(extractError(error))
+  }
+}
+
+export const logoutRequest = async (refreshToken) => {
+  try {
+    await api.post(`/api/auth/logout?refreshToken=${encodeURIComponent(refreshToken)}`)
+  } catch {
+    // silent fail — still clear local auth
+  }
+}
+
+export const forgotPasswordRequest = async (email) => {
+  try {
+    const { data: payload } = await api.post('/api/auth/forgot-password', { email })
+    return { message: payload.message || 'Link đặt lại mật khẩu đã được gửi.' }
+  } catch (error) {
+    throw new Error(extractError(error))
+  }
+}
+
+export const verifyEmailRequest = async (token) => {
+  try {
+    const { data: payload } = await api.get('/api/auth/verify-email', {
+      params: { token },
+    })
+    return { message: payload.message || 'Xác thực email thành công.' }
+  } catch (error) {
+    throw new Error(extractError(error))
+  }
+}
+
+export const resendVerificationRequest = async (email) => {
+  try {
+    const { data: payload } = await api.post('/api/auth/resend-verification', null, {
+      params: { email },
+    })
+    return { message: payload.message || 'Email xác thực đã được gửi.' }
+  } catch (error) {
+    throw new Error(extractError(error))
+  }
+}
+
+export const requestRegistrationVerificationRequest = async (email) => {
+  try {
+    const { data: payload } = await api.post('/api/auth/request-registration-verification', {
+      email,
+    })
+    return { message: payload.message || 'Email xác thực đã được gửi.' }
+  } catch (error) {
+    throw new Error(extractError(error))
+  }
+}
+
+export const getVerificationStatusRequest = async (email) => {
+  try {
+    const { data: payload } = await api.get('/api/auth/verification-status', {
+      params: { email },
+    })
+    return { verified: Boolean(payload.data), message: payload.message || '' }
+  } catch (error) {
+    throw new Error(extractError(error))
+  }
+}
+
+export const resetPasswordRequest = async ({ token, newPassword, confirmPassword }) => {
+  try {
+    const { data: payload } = await api.post('/api/auth/reset-password', {
+      token,
+      newPassword,
+      confirmPassword,
+    })
+    return { message: payload.message || 'Đặt lại mật khẩu thành công.' }
+  } catch (error) {
+    throw new Error(extractError(error))
   }
 }

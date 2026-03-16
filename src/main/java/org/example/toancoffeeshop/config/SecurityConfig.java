@@ -16,7 +16,6 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.example.toancoffeeshop.entity.Permission;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -44,6 +43,8 @@ public class SecurityConfig {
             "/api/auth/reset-password",
             "/api/auth/verify-email",
             "/api/auth/resend-verification",
+                "/api/auth/request-registration-verification",
+                "/api/auth/verification-status",
     };
 
     @Bean
@@ -53,14 +54,6 @@ public class SecurityConfig {
                     List<SimpleGrantedAuthority> authorities = new ArrayList<>();
                     user.getRoles().forEach(role ->
                             authorities.add(new SimpleGrantedAuthority(role.getName())));
-                // also include permissions from roles as authorities
-                user.getRoles().stream()
-                    .filter(r -> r.getPermissions() != null)
-                    .flatMap(r -> r.getPermissions().stream())
-                    .map(Permission::getName)
-                    .distinct()
-                    .map(SimpleGrantedAuthority::new)
-                    .forEach(authorities::add);
                     return org.springframework.security.core.userdetails.User.builder()
                             .username(user.getEmail())
                             .password(user.getPassword())

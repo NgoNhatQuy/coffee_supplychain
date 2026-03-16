@@ -1,56 +1,57 @@
-import { useState } from 'react'
-import { Container, Nav, Navbar } from 'react-bootstrap'
+import { Container, Nav, Navbar, NavDropdown } from 'react-bootstrap'
 import { Link, useNavigate } from 'react-router-dom'
-
-const AUTH_STORAGE_KEY = 'coffeefc_auth'
-
-function getAuth() {
-  const raw = localStorage.getItem(AUTH_STORAGE_KEY) || sessionStorage.getItem(AUTH_STORAGE_KEY)
-  if (!raw) return null
-  try {
-    const parsed = JSON.parse(raw)
-    return parsed?.accessToken ? parsed : null
-  } catch {
-    return null
-  }
-}
-
+import { logoutRequest } from '../services/authApi'
+import { clearAuth, getAuth, getRefreshToken } from '../services/authStorage'
+import './Header.css'
 function Header() {
   const navigate = useNavigate()
-  const [authData] = useState(getAuth)
+  const auth = getAuth()
+  const roles = auth?.user?.roles || []
+  const isAdmin = roles.includes('ROLE_ADMIN')
 
-  const roles = authData?.user?.roles || []
-  const isAdmin = Array.isArray(roles) && roles.includes('ROLE_ADMIN')
-
-  const handleLogout = () => {
-    localStorage.removeItem(AUTH_STORAGE_KEY)
-    sessionStorage.removeItem(AUTH_STORAGE_KEY)
+  const handleLogout = async () => {
+    const refreshToken = getRefreshToken()
+    if (refreshToken) {
+      await logoutRequest(refreshToken)
+    }
+    clearAuth()
     navigate('/login')
   }
 
   return (
-    <Navbar bg="dark" variant="dark" expand="lg">
+    <Navbar bg="transparent header" expand="lg">
       <Container>
         <Navbar.Brand as={Link} to="/">
+          <img className="BrandLogo" src="/ToanCoffeeShop.png" alt="CoffeeFC" />
           CoffeeFC
         </Navbar.Brand>
         <Navbar.Toggle aria-controls="main-navbar" />
         <Navbar.Collapse id="main-navbar">
-          <Nav className="ms-auto">
+          <Nav className="me-auto">
+            {!isAdmin && (
+              <Nav.Link as={Link} to="/">Trang chủ</Nav.Link>
+              
+            )}
             {isAdmin && (
               <>
-                <Nav.Link as={Link} to="/admin/users">
-                  Quản lý Users
-                </Nav.Link>
-                <Nav.Link as={Link} to="/admin/permissions">
-                  Quản lý Permissions
-                </Nav.Link>
+                <Nav.Link as={Link} to="/admin/users">Quản lý User</Nav.Link>
+                <Nav.Link as={Link} to="/admin/roles">Vai trò & Phân quyền</Nav.Link>
               </>
             )}
-            {authData ? (
-              <Nav.Link as="button" className="btn btn-link nav-link" onClick={handleLogout}>
-                Đăng xuất
-              </Nav.Link>
+          </Nav>
+          <Nav>
+            {auth ? (
+              <NavDropdown title={auth.user?.fullName || auth.user?.email || 'Tài khoản'} align="end">
+                <NavDropdown.Item as={Link} to="/profile">Cài đặt tài khoản</NavDropdown.Item>
+                <NavDropdown.Divider />
+                {!isAdmin && (
+                  <>
+                    <NavDropdown.Item as={Link} to="/">Trang chủ</NavDropdown.Item>
+                    <NavDropdown.Divider />
+                  </>
+                )}
+                <NavDropdown.Item onClick={handleLogout}>Đăng xuất</NavDropdown.Item>
+              </NavDropdown>
             ) : (
               <Nav.Link as={Link} to="/login">
                 Đăng nhập

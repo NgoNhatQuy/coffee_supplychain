@@ -1,39 +1,77 @@
-import { useState } from 'react'
-import { Alert } from 'react-bootstrap'
-import './Login.css'
-import LoginForm from '../components/auth/LoginForm'
-import RegisterForm from '../components/auth/RegisterForm'
+import { useEffect, useState } from "react";
+import { Alert, Spinner } from "react-bootstrap";
+import { Navigate, useSearchParams } from "react-router-dom";
+import "./Login.css";
+import LoginForm from "../components/auth/LoginForm";
+import RegisterForm from "../components/auth/RegisterForm";
+import { forgotPasswordRequest } from "../services/authApi";
+import { getAuth } from "../services/authStorage";
 
 function Login() {
-  const [mode, setMode] = useState('login')
-  const [message, setMessage] = useState('')
-  const [messageType, setMessageType] = useState('')
-  const isLogin = mode === 'login'
+  const [searchParams] = useSearchParams();
+  const initialMode = searchParams.get("mode") === "register" ? "register" : "login";
+  const [mode, setMode] = useState(initialMode);
+  const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState("");
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotSubmitting, setForgotSubmitting] = useState(false);
+  const isLogin = mode === "login";
+  const isForgot = mode === "forgot";
+  const verifiedParam = searchParams.get("verified");
+  const verifiedEmail = (searchParams.get("email") || "").trim();
+
+  useEffect(() => {
+    if (initialMode === "register") {
+      setMode("register");
+    }
+  }, [initialMode]);
+
+  if (getAuth()) {
+    return <Navigate to="/" replace />;
+  }
 
   const switchMode = (newMode) => {
-    setMode(newMode)
-    setMessage('')
-    setMessageType('')
-  }
+    setMode(newMode);
+    setMessage("");
+    setMessageType("");
+  };
 
   const showSuccess = (text) => {
-    setMessage(text)
-    setMessageType('success')
-  }
+    setMessage(text);
+    setMessageType("success");
+  };
 
   const showError = (text) => {
-    setMessage(text)
-    setMessageType('error')
-  }
+    setMessage(text);
+    setMessageType("error");
+  };
 
   const clearFeedback = () => {
-    setMessage('')
-    setMessageType('')
-  }
+    setMessage("");
+    setMessageType("");
+  };
+
+  const handleForgotPassword = async (event) => {
+    event.preventDefault();
+    if (!forgotEmail.trim()) {
+      showError("Vui lòng nhập email.");
+      return;
+    }
+    setForgotSubmitting(true);
+    clearFeedback();
+    try {
+      const result = await forgotPasswordRequest(forgotEmail.trim());
+      showSuccess(result.message);
+    } catch (error) {
+      showError(error.message);
+    } finally {
+      setForgotSubmitting(false);
+    }
+  };
 
   return (
     <main className="login-page">
-      <div className="auth-shell">
+      <div className="auth-shell" key={mode}>
         <section className="brand-panel">
           <div className="brand-badge">TC</div>
           <p className="brand-kicker">TOÀN COFFEE SHOP</p>
@@ -42,53 +80,107 @@ function Login() {
         </section>
 
         <section className="login-card">
-          <h1>{isLogin ? 'Đăng nhập' : 'Tạo tài khoản mới'}</h1>
-          <p className="subtitle">
-            {isLogin ? 'Chào mừng bạn quay lại Toàn Coffee Shop' : 'Điền thông tin để tạo tài khoản'}
-          </p>
-
-          <button type="button" className="google-btn">
-            <span className="google-icon" aria-hidden="true">
-              G
-            </span>
-            {isLogin ? 'Đăng nhập với Google' : 'Đăng ký với Google'}
-          </button>
-
-          <div className="divider" aria-hidden="true">
-            <span>hoặc</span>
+          <div className="box">
+            <h1>
+              {isForgot
+                ? "Quên mật khẩu"
+                : isLogin
+                  ? "Đăng nhập"
+                  : "Tạo tài khoản mới"}
+            </h1>
+            <p className="subtitle">
+              {isForgot
+                ? "Nhập email của bạn để nhận link đặt lại mật khẩu"
+                : isLogin
+                  ? "Chào mừng bạn quay lại Toàn Coffee Shop"
+                  : "Điền thông tin để tạo tài khoản"}
+            </p>
           </div>
+          
 
           {message && (
-            <Alert variant={messageType === 'error' ? 'danger' : 'success'} className="status-message">
+            <Alert
+              variant={messageType === "error" ? "danger" : "success"}
+              className="status-message"
+            >
               {message}
             </Alert>
           )}
 
-          {isLogin ? (
-            <LoginForm onSuccess={showSuccess} onError={showError} onClearFeedback={clearFeedback} />
-          ) : (
-            <RegisterForm
+          {isForgot ? (
+            <form className="login-form" onSubmit={handleForgotPassword}>
+              <div className="field-floating field-floating--email">
+                <input
+                  id="forgot-email"
+                  type="email"
+                  placeholder=" "
+                  value={forgotEmail}
+                  onChange={(e) => {
+                    setForgotEmail(e.target.value);
+                    clearFeedback();
+                  }}
+                />
+                <label className="label" htmlFor="forgot-email">
+                  Email
+                </label>
+              </div>
+              <button type="submit" disabled={forgotSubmitting}>
+                {forgotSubmitting ? (
+                  <>
+                    <Spinner animation="border" size="sm" className="me-2" />
+                    Đang gửi...
+                  </>
+                ) : (
+                  "Gửi link đặt lại mật khẩu"
+                )}
+              </button>
+            </form>
+          ) : isLogin ? (
+            <LoginForm
               onSuccess={showSuccess}
               onError={showError}
               onClearFeedback={clearFeedback}
-              onSwitchToLogin={() => setMode('login')}
+              onForgotPassword={() => switchMode("forgot")}
+            />
+          ) : (
+
+            <RegisterForm 
+              onSuccess={showSuccess}
+              onError={showError}
+              onClearFeedback={clearFeedback}
+              onSwitchToLogin={() => setMode("login")}
+              initialVerified={verifiedParam === "1"}
+              initialVerifyFailed={verifiedParam === "0"}
+              initialVerifiedEmail={verifiedEmail}
             />
           )}
 
           <p className="register-hint">
-            {isLogin ? 'Chưa có tài khoản?' : 'Đã có tài khoản?'}{' '}
-            <button
-              type="button"
-              className="text-link"
-              onClick={() => switchMode(isLogin ? 'register' : 'login')}
-            >
-              {isLogin ? 'Đăng ký ngay' : 'Đăng nhập'}
-            </button>
+            {isForgot ? (
+              <button
+                type="button"
+                className="text-link"
+                onClick={() => switchMode("login")}
+              >
+                ← Quay lại đăng nhập
+              </button>
+            ) : (
+              <>
+                {isLogin ? "Chưa có tài khoản?" : "Đã có tài khoản?"}{" "}
+                <button
+                  type="button"
+                  className="text-link"
+                  onClick={() => switchMode(isLogin ? "register" : "login")}
+                >
+                  {isLogin ? "Đăng ký ngay" : "Đăng nhập"}
+                </button>
+              </>
+            )}
           </p>
         </section>
       </div>
     </main>
-  )
+  );
 }
 
-export default Login
+export default Login;

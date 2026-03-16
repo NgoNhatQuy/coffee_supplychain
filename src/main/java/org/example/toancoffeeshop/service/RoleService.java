@@ -1,9 +1,6 @@
 package org.example.toancoffeeshop.service;
 
-import org.example.toancoffeeshop.dto.request.AssignPermissionRequest;
-import org.example.toancoffeeshop.dto.request.AssignRoleRequest;
-import org.example.toancoffeeshop.dto.request.PermissionRequest;
-import org.example.toancoffeeshop.dto.request.RoleRequest;
+import org.example.toancoffeeshop.dto.request.*;
 import org.example.toancoffeeshop.dto.response.PermissionResponse;
 import org.example.toancoffeeshop.dto.response.RoleResponse;
 import org.example.toancoffeeshop.dto.response.UserResponse;
@@ -36,4 +33,6 @@ public interface RoleService {
     // Lấy danh sách user
     List<UserResponse> getAllUsers();
     UserResponse getUserById(Long userId);
+
+
 }

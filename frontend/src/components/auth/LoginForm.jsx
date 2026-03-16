@@ -2,10 +2,9 @@ import { useState } from 'react'
 import { Spinner } from 'react-bootstrap'
 import { useNavigate } from 'react-router-dom'
 import { loginRequest } from '../../services/authApi'
+import { saveAuth } from '../../services/authStorage'
 
-const AUTH_STORAGE_KEY = 'coffeefc_auth'
-
-function LoginForm({ onSuccess, onError, onClearFeedback }) {
+function LoginForm({ onSuccess, onError, onClearFeedback, onForgotPassword }) {
   const navigate = useNavigate()
 
   const [email, setEmail] = useState('')
@@ -14,21 +13,6 @@ function LoginForm({ onSuccess, onError, onClearFeedback }) {
   const [showPassword, setShowPassword] = useState(false)
   const [errors, setErrors] = useState({})
   const [isSubmitting, setIsSubmitting] = useState(false)
-
-  const saveAuth = (accessToken, refreshToken, user, remember) => {
-    const storage = remember ? localStorage : sessionStorage
-    localStorage.removeItem(AUTH_STORAGE_KEY)
-    sessionStorage.removeItem(AUTH_STORAGE_KEY)
-
-    storage.setItem(
-      AUTH_STORAGE_KEY,
-      JSON.stringify({
-        accessToken,
-        refreshToken,
-        user,
-      }),
-    )
-  }
 
   const validate = () => {
     const newErrors = {}
@@ -65,7 +49,14 @@ function LoginForm({ onSuccess, onError, onClearFeedback }) {
       }
 
       const userData = response.user || { email: email.trim() }
-      saveAuth(response.accessToken, response.refreshToken || '', userData, rememberMe)
+      saveAuth(
+        {
+          accessToken: response.accessToken,
+          refreshToken: response.refreshToken || '',
+          user: userData,
+        },
+        rememberMe,
+      )
       onSuccess('Đăng nhập thành công.')
       navigate('/')
     } catch (error) {
@@ -78,24 +69,25 @@ function LoginForm({ onSuccess, onError, onClearFeedback }) {
 
   return (
     <form className="login-form" onSubmit={handleSubmit}>
-      <label htmlFor="email">Email</label>
-      <input
-        id="email"
-        name="email"
-        type="email"
-        placeholder="you@example.com"
-        value={email}
-        onChange={(event) => {
-          setEmail(event.target.value)
-          setErrors({ ...errors, email: '' })
-          onClearFeedback()
-        }}
-        className={errors.email ? 'input-error' : ''}
-      />
+      <div className="field-floating field-floating--email">
+        <input
+          id="email"
+          name="email"
+          type="email"
+          placeholder=" "
+          value={email}
+          onChange={(event) => {
+            setEmail(event.target.value)
+            setErrors({ ...errors, email: '' })
+            onClearFeedback()
+          }}
+          className={errors.email ? 'input-error' : ''}
+        />
+        <label className="label" htmlFor="email">Email</label>
+      </div>
       {errors.email && <span className="field-error">{errors.email}</span>}
 
-      <label htmlFor="password">Mật khẩu</label>
-      <div className="password-field">
+      <div className="password-field field-floating">
         <input
           id="password"
           name="password"
@@ -118,6 +110,7 @@ function LoginForm({ onSuccess, onError, onClearFeedback }) {
         >
           {showPassword ? 'Ẩn' : 'Hiện'}
         </button>
+        <label className="label" htmlFor="password">Mật khẩu</label>
       </div>
       {errors.password && <span className="field-error">{errors.password}</span>}
 
@@ -135,7 +128,7 @@ function LoginForm({ onSuccess, onError, onClearFeedback }) {
           />
           Ghi nhớ đăng nhập
         </label>
-        <span>Quên mật khẩu?</span>
+        <span className="text-link forgot-link-bubble" role="button" tabIndex={0} onClick={onForgotPassword}>Quên mật khẩu?</span>
       </div>
 
       <button type="submit" disabled={isSubmitting}>

@@ -21,6 +21,20 @@ public class AuthController {
 
     private final AuthService authService;
 
+    @PostMapping("/request-registration-verification")
+    public ResponseEntity<ApiResponse<Void>> requestRegistrationVerification(
+            @Valid @RequestBody ForgotPasswordRequest request) {
+        authService.requestRegistrationVerification(request.getEmail());
+        return ResponseEntity.ok(ApiResponse.success("Email xác thực đã được gửi. Vui lòng kiểm tra hộp thư."));
+    }
+
+    @GetMapping("/verification-status")
+    public ResponseEntity<ApiResponse<Boolean>> verificationStatus(@RequestParam String email) {
+        return ResponseEntity.ok(ApiResponse.success(
+                "Trạng thái xác thực email",
+                authService.isRegistrationEmailVerified(email)));
+    }
+
     /**
      * POST /api/auth/register
      * Body: { fullName, email, password, phone
@@ -31,9 +45,11 @@ public class AuthController {
             @Valid @RequestBody RegisterRequest request) {
 
         UserResponse response = authService.register(request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(
-                ApiResponse.success(
-                        "Đăng ký thành công! Vui lòng kiểm tra email để xác thực tài khoản.",
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(ApiResponse.success(
+                    "Đăng ký thành công!",
                         response));
     }
 
@@ -130,9 +146,10 @@ public class AuthController {
      * Lấy thông tin tài khoản đang đăng nhập
      */
     @GetMapping("/me")
-    public ResponseEntity<ApiResponse<Object>> me(
+    public ResponseEntity<ApiResponse<UserResponse>> me(
             @AuthenticationPrincipal UserDetails userDetails) {
-        return ResponseEntity.ok(ApiResponse.success("Thông tin tài khoản", userDetails));
+        UserResponse response = authService.getCurrentUserProfile(userDetails.getUsername());
+        return ResponseEntity.ok(ApiResponse.success("Thông tin tài khoản", response));
     }
 
     /**

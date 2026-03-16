@@ -1,19 +1,31 @@
 package org.example.toancoffeeshop.dto.request;
 
-import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.*;
 import lombok.Data;
 
 @Data
 public class RegisterRequest {
-    @NotBlank
+
+    @NotBlank(message = "Full name không được trống")
+    @Size(max = 100, message = "Full name tối đa 100 ký tự")
     private String fullName;
-    @NotBlank @Email
+
+    @NotBlank(message = "Email không được trống")
+    @Email(message = "Email không hợp lệ")
     private String email;
-    @NotBlank @Size(min = 8, message = "Password phải ít nhất 8 ký tự")
+
+    @NotBlank(message = "Password không được trống")
     private String password;
-    @Pattern(regexp = "^[0-9]{10,11}$", message = "Số điện thoại không hợp lệ")
+
+    @NotBlank(message = "Confirm password không được trống")
+    private String confirmPassword;
+
+    @Pattern(
+            regexp = "^[0-9]{10,11}$",
+            message = "Số điện thoại không hợp lệ"
+    )
     private String phone;
+
+    @Size(max = 255, message = "Địa chỉ tối đa 255 ký tự")
+    private String address;
 }
