@@ -21,6 +21,8 @@ public interface SegmentRepository extends JpaRepository<Segment, Long> {
 
     List<Segment> findByLoyaltyTier(LoyaltyTier tier);
 
+    boolean existsByLoyaltyTier(LoyaltyTier tier);
+
     @Query("""
         SELECT c 
         FROM Customer c 

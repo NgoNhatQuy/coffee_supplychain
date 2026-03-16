@@ -46,4 +46,7 @@ public interface CustomerService {
 
     // ── Order Status ──
     OrderResponse updateOrderStatus(Long orderId, UpdateOrderStatusRequest request);
+
+    // ── Customer Cancel Order ──
+    OrderResponse cancelMyOrder(Long orderId, String email);
 }

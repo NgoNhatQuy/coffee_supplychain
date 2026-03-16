@@ -186,6 +186,28 @@ public class CustomerController {
         return ResponseEntity.ok(ApiResponse.success("Thông tin loyalty của bạn", loyalty));
     }
 
+    // ═══════════════════════════════════════════════
+    // CUSTOMER CANCEL ORDER
+    // ═══════════════════════════════════════════════
+
+    /**
+     * PUT /api/customers/me/orders/{orderId}/cancel
+     * Customer hủy đơn khi đang ở trạng thái chờ xác nhận
+     */
+    @PutMapping("/me/orders/{orderId}/cancel")
+    @PreAuthorize("hasAnyAuthority('ROLE_CUSTOMER','ROLE_USER')")
+    public ResponseEntity<ApiResponse<OrderResponse>> cancelMyOrder(
+            @PathVariable Long orderId,
+            Authentication authentication) {
+
+        String email = authentication.getName();
+
+        OrderResponse response = customerService.cancelMyOrder(orderId, email);
+
+        return ResponseEntity.ok(
+                ApiResponse.success("Hủy đơn hàng thành công", response));
+    }
+
 
     // ════════════════════════════════════════════════════════════════
     //  SEGMENT
@@ -289,8 +311,8 @@ public class CustomerController {
     }
 
     // ════════════════════════════════════════════════════════════════
-//  UPDATE ORDER STATUS
-// ════════════════════════════════════════════════════════════════
+    //  UPDATE ORDER STATUS
+    // ════════════════════════════════════════════════════════════════
 
     /**
      * PUT /api/orders/{orderId}/status

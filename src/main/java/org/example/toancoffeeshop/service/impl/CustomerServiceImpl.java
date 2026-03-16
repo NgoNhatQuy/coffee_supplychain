@@ -54,10 +54,11 @@ public class CustomerServiceImpl implements CustomerService {
             throw new BadRequestException("Số điện thoại đã được sử dụng: " + request.getPhone());
         }
 
+
         // Tạo customer
         Customer customer = Customer.builder()
                 .fullName(request.getFullName())
-                .email(request.getEmail())
+                .email(request.getEmail().trim())
                 .phone(request.getPhone())
                 .address(request.getAddress())
 //                .dateOfBirth(request.getDateOfBirth())
@@ -176,6 +177,35 @@ public class CustomerServiceImpl implements CustomerService {
         return orders.map(this::toOrderResponse);
     }
 
+    // ════════════════════════════════════════════════════════════════
+    //  CUSTOMER CANCEL ORDER
+    // ════════════════════════════════════════════════════════════════
+    @Override
+    @Transactional
+    public OrderResponse cancelMyOrder(Long orderId, String email) {
+
+        CustomerOrder order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order", "id", orderId));
+
+        // Kiểm tra đơn có thuộc về customer đang đăng nhập không
+        if (!order.getCustomer().getEmail().equals(email)) {
+            throw new BadRequestException("Bạn không có quyền hủy đơn hàng này");
+        }
+
+        // Chỉ cho hủy khi đơn đang chờ xác nhận
+        if (order.getStatus() != OrderStatus.PENDING) {
+            throw new BadRequestException("Chỉ có thể hủy đơn khi đang chờ xác nhận");
+        }
+
+        order.setStatus(OrderStatus.CANCELLED);
+
+        CustomerOrder saved = orderRepository.save(order);
+
+        log.info("[CANCEL ORDER] orderId={}, customerEmail={}", orderId, email);
+
+        return toOrderResponse(saved);
+    }
+
 
     @Override
     public Page<OrderResponse> getMyOrderHistory(String email, OrderStatus status, Pageable pageable) {
@@ -254,6 +284,10 @@ public class CustomerServiceImpl implements CustomerService {
         if (request.getType() == SegmentType.AUTO && request.getLoyaltyTier() == null) {
             throw new BadRequestException("Segment AUTO phải chọn Loyalty Tier");
         }
+        if (request.getType() == SegmentType.AUTO &&
+                segmentRepository.existsByLoyaltyTier(request.getLoyaltyTier())) {
+            throw new BadRequestException("Tier này đã có AUTO segment");
+        }
 
         Segment segment = Segment.builder()
                 .name(request.getName())
@@ -273,6 +307,9 @@ public class CustomerServiceImpl implements CustomerService {
         if (!segment.getName().equals(request.getName()) && segmentRepository.existsByName(request.getName())) {
             throw new BadRequestException("Tên segment đã tồn tại: " + request.getName());
         }
+        if (request.getType() == SegmentType.AUTO && request.getLoyaltyTier() == null) {
+            throw new BadRequestException("Segment AUTO phải chọn Loyalty Tier");
+        }
 
         segment.setName(request.getName());
         segment.setDescription(request.getDescription());
@@ -291,6 +328,8 @@ public class CustomerServiceImpl implements CustomerService {
 
         if (segment.getType() == SegmentType.AUTO) {
             throw new BadRequestException("Không thể xóa AUTO segment");
+        } if (segment.getCustomers() != null && !segment.getCustomers().isEmpty()) {
+            throw new BadRequestException("Segment đang có customer, không thể xóa");
         }
 
         segmentRepository.delete(segment);
@@ -306,7 +345,10 @@ public class CustomerServiceImpl implements CustomerService {
 
         for (Long customerId : request.getCustomerIds()) {
             Customer customer = findCustomer(customerId);
-            customer.getSegments().add(segment);
+
+            if (!customer.getSegments().contains(segment)) {
+                customer.getSegments().add(segment);
+            }
             customerRepository.save(customer);
         }
 
@@ -320,7 +362,9 @@ public class CustomerServiceImpl implements CustomerService {
 
         for (Long customerId : request.getCustomerIds()) {
             Customer customer = findCustomer(customerId);
-            customer.getSegments().remove(segment);
+            if (customer.getSegments().contains(segment)) {
+                customer.getSegments().remove(segment);
+            }
             customerRepository.save(customer);
         }
     }
@@ -484,4 +528,6 @@ public class CustomerServiceImpl implements CustomerService {
 
         return toOrderResponse(saved);
     }
+
+
 }
