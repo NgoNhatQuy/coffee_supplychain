@@ -7,10 +7,13 @@ import UserManagement from '../pages/admin/UserManagement'
 import RoleManagement from '../pages/admin/RoleManagement'
 import ResetPassword from '../pages/ResetPassword'
 import VerifyEmail from '../pages/VerifyEmail'
+import CustomerOrderHistory from '../pages/CustomerOrderHistory'
 import ProtectedRoute from '../components/ProtectedRoute'
 import AdminRoute from '../components/AdminRoute'
 import AdminLayout from '../components/AdminLayout'
 import UserLayout from '../components/UserLayout'
+import CustomerOrderHistoryManagement from '../pages/admin/CustomerOrderHistoryManagement'
+import CustomerServiceManagement from '../pages/admin/CustomerServiceManagement'
 
 function AppRouter() {
   return (
@@ -36,6 +39,19 @@ function AppRouter() {
         }
       />
       <Route
+        path="/my-orders"
+        element={
+          <AdminRoute
+            allowedRoles={['ROLE_CUSTOMER', 'ROLE_USER']}
+            fallbackPath="/admin/customer-orders"
+          >
+            <AdminLayout title="Lịch sử đơn hàng">
+              <CustomerOrderHistory />
+            </AdminLayout>
+          </AdminRoute>
+        }
+      />
+      <Route
         path="/admin/users"
         element={
           <AdminRoute>
@@ -51,6 +67,26 @@ function AppRouter() {
           <AdminRoute>
             <AdminLayout title="Vai trò & Phân quyền">
               <RoleManagement />
+            </AdminLayout>
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/customer-orders"
+        element={
+          <AdminRoute allowedRoles={['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF']}>
+            <AdminLayout title="Lịch sử đơn hàng khách hàng">
+              <CustomerOrderHistoryManagement />
+            </AdminLayout>
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/customers"
+        element={
+          <AdminRoute allowedRoles={['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF']}>
+            <AdminLayout title="Customer Service">
+              <CustomerServiceManagement />
             </AdminLayout>
           </AdminRoute>
         }

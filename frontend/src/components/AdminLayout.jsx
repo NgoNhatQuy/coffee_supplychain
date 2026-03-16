@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { getAuth, clearAuth, getRefreshToken } from '../services/authStorage'
 import { logoutRequest } from '../services/authApi'
-import { LuLayoutDashboard, LuUsers, LuShieldCheck, LuSettings, LuLogOut, LuBell, LuMenu, LuCoffee } from 'react-icons/lu'
+import { LuLayoutDashboard, LuUsers, LuShieldCheck, LuSettings, LuLogOut, LuBell, LuMenu, LuCoffee, LuClipboardList } from 'react-icons/lu'
 
 function AdminLayout({ children, title }) {
   const location = useLocation()
@@ -13,6 +13,8 @@ function AdminLayout({ children, title }) {
   const user = auth?.user || {}
   const roles = user.roles || []
   const isAdmin = roles.includes('ROLE_ADMIN')
+  const isBackOffice = roles.some((role) => ['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF'].includes(role))
+  const isCustomer = roles.some((role) => ['ROLE_CUSTOMER', 'ROLE_USER'].includes(role))
   const initials = (user.fullName || user.email || '?').charAt(0).toUpperCase()
 
   const handleLogout = async () => {
@@ -52,10 +54,32 @@ function AdminLayout({ children, title }) {
 
         <nav className="sidebar-nav">
           <div className="sidebar-section-title">Menu chính</div>
-          <Link to="/" className={`sidebar-link ${isActive('/')}`} onClick={closeSidebar}>
+          <Link to="/admin/home" className={`sidebar-link ${isActive('/admin/home')}`} onClick={closeSidebar}>
             <span className="sidebar-link-icon"><LuLayoutDashboard size={18} /></span>
             Dashboard
           </Link>
+
+          {isBackOffice && (
+            <>
+              <div className="sidebar-section-title">Khach hang</div>
+              <Link
+                to="/admin/customer-orders"
+                className={`sidebar-link ${isActive('/admin/customer-orders')}`}
+                onClick={closeSidebar}
+              >
+                <span className="sidebar-link-icon"><LuClipboardList size={18} /></span>
+                Lich su don hang
+              </Link>
+              <Link
+                to="/admin/customers"
+                className={`sidebar-link ${isActive('/admin/customers')}`}
+                onClick={closeSidebar}
+              >
+                <span className="sidebar-link-icon"><LuUsers size={18} /></span>
+                Quản lý khách hàng
+              </Link>
+            </>
+          )}
 
           {isAdmin && (
             <>
@@ -76,6 +100,12 @@ function AdminLayout({ children, title }) {
             <span className="sidebar-link-icon"><LuSettings size={18} /></span>
             Cài đặt tài khoản
           </Link>
+          {isCustomer && (
+            <Link to="/my-orders" className={`sidebar-link ${isActive('/my-orders')}`} onClick={closeSidebar}>
+              <span className="sidebar-link-icon"><LuClipboardList size={18} /></span>
+              Lịch sử đơn hàng
+            </Link>
+          )}
         </nav>
 
         <div className="sidebar-footer">
