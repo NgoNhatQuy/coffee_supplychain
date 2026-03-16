@@ -37,11 +37,14 @@ function AdminLayout({ children, title }) {
 
       {/* ── Sidebar ── */}
       <aside className={`admin-sidebar ${sidebarOpen ? 'open' : ''}`}>
+        <a href='/' style={{ textDecoration: 'none' }}>
         <div className="sidebar-brand">
+
           <div className="sidebar-brand-icon"><LuCoffee size={18} /></div>
           <span className="sidebar-brand-text">CoffeeFC</span>
+         
         </div>
-
+        </a>
         <div className="sidebar-profile">
           <div className="sidebar-avatar">{initials}</div>
           <div className="sidebar-profile-info">
@@ -54,11 +57,12 @@ function AdminLayout({ children, title }) {
 
         <nav className="sidebar-nav">
           <div className="sidebar-section-title">Menu chính</div>
+          
           <Link to="/admin/home" className={`sidebar-link ${isActive('/admin/home')}`} onClick={closeSidebar}>
             <span className="sidebar-link-icon"><LuLayoutDashboard size={18} /></span>
-            Dashboard
+            {isAdmin ? 'Dashboard' : 'Trang chủ'}
           </Link>
-
+         
           {isBackOffice && (
             <>
               <div className="sidebar-section-title">Khach hang</div>

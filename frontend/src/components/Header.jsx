@@ -34,12 +34,10 @@ function Header() {
             )}
             {isBackOffice && (
               <>
-                <Nav.Link as={Link} to="/admin/customers">Customer Service</Nav.Link>
-                <Nav.Link as={Link} to="/admin/customer-orders">Lịch sử đơn hàng</Nav.Link>
+               
                 {isAdmin && (
                   <>
-                    <Nav.Link as={Link} to="/admin/users">Quản lý User</Nav.Link>
-                    <Nav.Link as={Link} to="/admin/roles">Vai trò & Phân quyền</Nav.Link>
+                    <Nav.Link as={Link} to="/admin/home">Admin</Nav.Link>
                   </>
                 )}
               </>
@@ -51,12 +49,7 @@ function Header() {
                 <NavDropdown.Item as={Link} to="/profile">Cài đặt tài khoản</NavDropdown.Item>
                 {isBackOffice && <NavDropdown.Item as={Link} to="/admin/customer-orders">Lịch sử đơn hàng khách hàng</NavDropdown.Item>}
                 <NavDropdown.Divider />
-                {!isBackOffice && (
-                  <>
-                    <NavDropdown.Item as={Link} to="/">Trang chủ</NavDropdown.Item>
-                    <NavDropdown.Divider />
-                  </>
-                )}
+                
                 <NavDropdown.Item onClick={handleLogout}>Đăng xuất</NavDropdown.Item>
               </NavDropdown>
             ) : (
