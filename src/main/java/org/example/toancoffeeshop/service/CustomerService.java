@@ -18,7 +18,13 @@ public interface CustomerService {
     CustomerResponse updateCustomer(Long id, UpdateCustomerRequest request);
 
     // ── Search & Filter ──
-    Page<CustomerResponse> searchCustomers(String keyword, LoyaltyTier tier, Long segmentId, Pageable pageable);
+        Page<CustomerResponse> searchCustomers(
+            String keyword,
+            LoyaltyTier tier,
+            Long segmentId,
+            boolean withoutTier,
+            boolean withoutSegment,
+            Pageable pageable);
 
     // ── Order History ──
     Page<OrderResponse> getOrderHistory(Long customerId, OrderStatus status, Pageable pageable);
@@ -26,6 +32,7 @@ public interface CustomerService {
 
     // ── Loyalty ──
     LoyaltyResponse getLoyalty(Long customerId);
+    LoyaltyResponse updateLoyaltyTier(Long customerId, LoyaltyTier tier);
     LoyaltyResponse getMyLoyalty(String email);
 
     // ── Segment ──

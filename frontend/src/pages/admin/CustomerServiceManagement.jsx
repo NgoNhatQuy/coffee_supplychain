@@ -6,7 +6,6 @@ import {
   deleteSegment,
   getCustomerById,
   getCustomerLoyalty,
-  getCustomersBySegment,
   getSegments,
   removeCustomersFromSegment,
   searchCustomers,
@@ -18,11 +17,6 @@ import { getAuth } from '../../services/authStorage'
 const LOYALTY_TIERS = ['', 'BRONZE', 'SILVER', 'GOLD', 'PLATINUM']
 const SEGMENT_TYPES = ['MANUAL', 'AUTO']
 
-const formatDateTime = (value) => {
-  if (!value) return '—'
-  return new Date(value).toLocaleString('vi-VN')
-}
-
 const formatMoney = (value) => {
   const amount = Number(value || 0)
   return new Intl.NumberFormat('vi-VN', {
@@ -30,6 +24,28 @@ const formatMoney = (value) => {
     currency: 'VND',
     maximumFractionDigits: 0,
   }).format(amount)
+}
+
+const getTierTone = (tier) => {
+  switch (tier) {
+    case 'PLATINUM':
+      return { background: '#e8f7f4', color: '#0f766e', border: '#99f6e4' }
+    case 'GOLD':
+      return { background: '#fff7db', color: '#a16207', border: '#fde68a' }
+    case 'SILVER':
+      return { background: '#eef2f7', color: '#475569', border: '#cbd5e1' }
+    case 'BRONZE':
+      return { background: '#fdf0e7', color: '#9a3412', border: '#fdba74' }
+    default:
+      return { background: '#f5f5f4', color: '#57534e', border: '#e7e5e4' }
+  }
+}
+
+const getSegmentTone = (type) => {
+  if (type === 'AUTO') {
+    return { background: '#eff6ff', color: '#1d4ed8', border: '#bfdbfe', label: 'AUTO' }
+  }
+  return { background: '#ecfdf5', color: '#047857', border: '#a7f3d0', label: 'MANUAL' }
 }
 
 function CustomerServiceManagement() {
@@ -68,16 +84,18 @@ function CustomerServiceManagement() {
   const [showEditCustomer, setShowEditCustomer] = useState(false)
   const [updatingCustomer, setUpdatingCustomer] = useState(false)
   const [editCustomerForm, setEditCustomerForm] = useState({
+    id: '',
     fullName: '',
     email: '',
     phone: '',
     address: '',
+    loyaltyTier: '',
+    segments: '',
   })
 
   const [segmentsPage, setSegmentsPage] = useState(null)
   const [loadingSegments, setLoadingSegments] = useState(false)
   const [selectedSegment, setSelectedSegment] = useState(null)
-  const [segmentCustomersPage, setSegmentCustomersPage] = useState(null)
 
   const [showSegmentModal, setShowSegmentModal] = useState(false)
   const [segmentModalMode, setSegmentModalMode] = useState('create')
@@ -134,7 +152,7 @@ function CustomerServiceManagement() {
     fetchSegments(0)
   }, [fetchSegments])
 
-  const loadCustomerDetail = async (customerId) => {
+  const loadCustomerDetail = async (customerId, customerFallback = null) => {
     setLoadingCustomerDetail(true)
     try {
       const [profile, loyalty] = await Promise.all([
@@ -143,17 +161,46 @@ function CustomerServiceManagement() {
       ])
       setSelectedCustomer(profile)
       setSelectedCustomerLoyalty(loyalty)
+      const manualSegments = (segmentsPage?.content || []).filter((segment) => segment.type === 'MANUAL')
+      const selectedManualSegment = manualSegments.find((segment) =>
+        (profile.segments || customerFallback?.segments || []).includes(segment.name),
+      )
       setEditCustomerForm({
+        id: profile.id || customerFallback?.id || '',
         fullName: profile.fullName || '',
         email: profile.email || '',
         phone: profile.phone || '',
         address: profile.address || '',
+        loyaltyTier: loyalty?.tier || customerFallback?.loyalty?.tier || '',
+        segments: selectedManualSegment ? String(selectedManualSegment.id) : '',
       })
     } catch (err) {
       setError(err, 'Không thể tải chi tiết customer.')
     } finally {
       setLoadingCustomerDetail(false)
     }
+  }
+
+  const openEditCustomerModal = (customer) => {
+    setSelectedCustomer(customer)
+    setSelectedCustomerLoyalty(customer.loyalty || null)
+    setEditCustomerForm({
+      id: customer.id || '',
+      fullName: customer.fullName || '',
+      email: customer.email || '',
+      phone: customer.phone || '',
+      address: customer.address || '',
+      loyaltyTier: customer.loyalty?.tier || '',
+      segments: '',
+    })
+    setShowEditCustomer(true)
+    loadCustomerDetail(customer.id, customer)
+  }
+
+  const handleViewCustomerLoyalty = (customer) => {
+    setSelectedCustomer(customer)
+    setSelectedCustomerLoyalty(customer.loyalty || null)
+    loadCustomerDetail(customer.id, customer)
   }
 
   const toggleSelectCustomer = (customerId) => {
@@ -185,19 +232,56 @@ function CustomerServiceManagement() {
 
   const handleUpdateCustomer = async (e) => {
     e.preventDefault()
-    if (!selectedCustomer?.id) return
+    const targetCustomerId = Number(selectedCustomer?.id)
+    if (!targetCustomerId) return
 
     setUpdatingCustomer(true)
     try {
-      const updated = await updateCustomerProfile(selectedCustomer.id, {
+      const currentSegmentNames = selectedCustomer?.segments || []
+      const manualSegments = segments.filter((segment) => segment.type === 'MANUAL')
+      const currentSegmentIds = manualSegments
+        .filter((segment) => currentSegmentNames.includes(segment.name))
+        .map((segment) => segment.id)
+      const selectedSegmentId = editCustomerForm.segments ? Number(editCustomerForm.segments) : null
+      const selectedSegment = segments.find((segment) => segment.id === selectedSegmentId)
+
+      const updated = await updateCustomerProfile(targetCustomerId, {
         fullName: editCustomerForm.fullName.trim() || undefined,
         email: editCustomerForm.email.trim() || undefined,
         phone: editCustomerForm.phone.trim() || undefined,
         address: editCustomerForm.address.trim() || undefined,
       })
+
+      let segmentSyncFailed = false
+      try {
+        if (selectedSegment && selectedSegment.type === 'MANUAL') {
+          await Promise.all(
+            currentSegmentIds
+              .filter((segmentId) => segmentId !== selectedSegment.id)
+              .map((segmentId) => removeCustomersFromSegment(segmentId, [targetCustomerId])),
+          )
+
+          if (!currentSegmentIds.includes(selectedSegment.id)) {
+            await assignCustomersToSegment(selectedSegment.id, [targetCustomerId])
+          }
+        } else if (!selectedSegment && currentSegmentIds.length > 0) {
+          await Promise.all(
+            currentSegmentIds.map((segmentId) => removeCustomersFromSegment(segmentId, [targetCustomerId])),
+          )
+        }
+      } catch (segmentErr) {
+        segmentSyncFailed = true
+      }
+
       setSelectedCustomer(updated)
       setShowEditCustomer(false)
-      setMessage({ text: 'Cập nhật customer thành công.', type: 'success' })
+      setMessage({
+        text: segmentSyncFailed
+          ? 'Đã cập nhật hồ sơ, nhưng chưa đồng bộ được phân khúc.'
+          : 'Cập nhật customer thành công.',
+        type: segmentSyncFailed ? 'warning' : 'success',
+      })
+      await loadCustomerDetail(targetCustomerId)
       fetchCustomers(customersPage?.number || 0)
     } catch (err) {
       setError(err, 'Cập nhật customer thất bại.')
@@ -262,22 +346,11 @@ function CustomerServiceManagement() {
       await deleteSegment(segmentId)
       if (selectedSegment?.id === segmentId) {
         setSelectedSegment(null)
-        setSegmentCustomersPage(null)
       }
       setMessage({ text: 'Xóa segment thành công.', type: 'success' })
       fetchSegments(segmentsPage?.number || 0)
     } catch (err) {
       setError(err, 'Xóa segment thất bại.')
-    }
-  }
-
-  const loadSegmentCustomers = async (segment, page = 0) => {
-    setSelectedSegment(segment)
-    try {
-      const data = await getCustomersBySegment(segment.id, { page, size: 10 })
-      setSegmentCustomersPage(data)
-    } catch (err) {
-      setError(err, 'Không thể tải danh sách customer trong segment.')
     }
   }
 
@@ -301,7 +374,6 @@ function CustomerServiceManagement() {
         setMessage({ text: 'Gỡ customer khỏi segment thành công.', type: 'success' })
       }
       setSelectedCustomerIds([])
-      loadSegmentCustomers(selectedSegment, 0)
       fetchCustomers(customersPage?.number || 0)
     } catch (err) {
       setError(err, 'Thao tác segment thất bại.')
@@ -310,7 +382,8 @@ function CustomerServiceManagement() {
 
   const customers = customersPage?.content || []
   const segments = segmentsPage?.content || []
-  const segmentCustomers = segmentCustomersPage?.content || []
+  const autoSegmentsCount = segments.filter((segment) => segment.type === 'AUTO').length
+  const manualSegmentsCount = segments.filter((segment) => segment.type === 'MANUAL').length
 
   return (
     <>
@@ -321,30 +394,39 @@ function CustomerServiceManagement() {
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.85rem', marginBottom: '1rem' }}>
-        <div className="cf-card" style={{ borderRadius: 8 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
+        <div className="cf-card" style={{ borderRadius: 16, overflow: 'hidden', border: '1px solid #f2cfb4', background: 'linear-gradient(135deg, #fff8f2 0%, #fff 100%)' }}>
           <div className="cf-card-body">
-            <div style={{ color: '#5d6b7a', fontWeight: 600, marginBottom: '0.45rem' }}>Tổng khách hàng</div>
-            <div style={{ fontSize: '1.9rem', fontWeight: 700, color: '#2f3c4d', lineHeight: 1.1 }}>{customersPage?.totalElements || 0}</div>
-            <div style={{ fontSize: '0.8rem', color: '#8a97a6', marginTop: '0.35rem' }}>Theo bộ lọc hiện tại</div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
+              <div style={{ color: '#7c5b45', fontWeight: 700 }}>Tổng khách hàng</div>
+              <span style={{ fontSize: '0.74rem', padding: '0.28rem 0.55rem', borderRadius: 999, background: '#4a2f1d', color: '#fff' }}>Customer Service</span>
+            </div>
+            <div style={{ fontSize: '2.1rem', fontWeight: 800, color: '#2f3c4d', lineHeight: 1 }}>{customersPage?.totalElements || 0}</div>
+            <div style={{ fontSize: '0.82rem', color: '#8a97a6', marginTop: '0.45rem' }}>Theo bộ lọc hiện tại và trạng thái tìm kiếm</div>
           </div>
         </div>
-        <div className="cf-card" style={{ borderRadius: 8 }}>
+        <div className="cf-card" style={{ borderRadius: 16, overflow: 'hidden', border: '1px solid #d9e6da', background: 'linear-gradient(135deg, #f5fff7 0%, #fff 100%)' }}>
           <div className="cf-card-body">
-            <div style={{ color: '#5d6b7a', fontWeight: 600, marginBottom: '0.45rem' }}>Tổng phân khúc</div>
-            <div style={{ fontSize: '1.9rem', fontWeight: 700, color: '#2f3c4d', lineHeight: 1.1 }}>{segmentsPage?.totalElements || 0}</div>
-            <div style={{ fontSize: '0.8rem', color: '#8a97a6', marginTop: '0.35rem' }}>Phân khúc đang có</div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
+              <div style={{ color: '#40634a', fontWeight: 700 }}>Phân khúc khách hàng</div>
+              <span style={{ fontSize: '0.74rem', padding: '0.28rem 0.55rem', borderRadius: 999, background: '#14532d', color: '#fff' }}>Segment</span>
+            </div>
+            <div style={{ fontSize: '2.1rem', fontWeight: 800, color: '#2f3c4d', lineHeight: 1 }}>{segmentsPage?.totalElements || 0}</div>
+            <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginTop: '0.6rem' }}>
+              <span style={{ fontSize: '0.78rem', padding: '0.24rem 0.55rem', borderRadius: 999, background: '#eff6ff', color: '#1d4ed8' }}>AUTO: {autoSegmentsCount}</span>
+              <span style={{ fontSize: '0.78rem', padding: '0.24rem 0.55rem', borderRadius: 999, background: '#ecfdf5', color: '#047857' }}>MANUAL: {manualSegmentsCount}</span>
+            </div>
           </div>
         </div>
       </div>
 
-      <div className="cf-card" style={{ marginBottom: '1rem' }}>
+      <div className="cf-card" style={{ marginBottom: '1rem', borderRadius: 18, overflow: 'hidden' }}>
         <div className="cf-card-header">
           <h5>Danh sách khách hàng</h5>
           <button className="cf-btn primary" onClick={() => setShowCreateCustomer(true)}>+ Thêm khách hàng</button>
         </div>
-        <div className="cf-card-body" style={{ paddingBottom: '0.5rem' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px,2fr) 1fr 1fr 1fr auto', gap: '0.75rem', alignItems: 'end' }}>
+        <div className="cf-card-body" style={{ paddingBottom: '0.7rem', background: 'linear-gradient(180deg, #fffaf6 0%, #fff 100%)' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px,2fr) 1fr 1fr 1fr auto', gap: '0.75rem', alignItems: 'end', padding: '0.35rem', border: '1px solid #f1ddcd', borderRadius: 14, background: '#fff' }}>
             <div>
               <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--cf-text-muted)', marginBottom: '0.25rem' }}>Tìm kiếm</label>
               <input
@@ -399,7 +481,7 @@ function CustomerServiceManagement() {
           </div>
         </div>
 
-        <div style={{ overflowX: 'auto' }}>
+        <div style={{ overflowX: 'auto', borderTop: '1px solid #f1e3d7' }}>
           <table className="cf-table">
             <thead>
               <tr>
@@ -435,17 +517,35 @@ function CustomerServiceManagement() {
                   <td style={{ fontWeight: 600 }}>{customer.fullName || '—'}</td>
                   <td>{customer.email || '—'}</td>
                   <td>{customer.phone || '—'}</td>
-                  <td>{customer.loyalty?.tier || '—'}</td>
-                  <td>{(customer.segments || []).join(', ') || '—'}</td>
+                  <td>
+                    {customer.loyalty?.tier ? (
+                      <span style={{ ...getTierTone(customer.loyalty.tier), display: 'inline-flex', alignItems: 'center', padding: '0.28rem 0.62rem', borderRadius: 999, fontSize: '0.76rem', fontWeight: 700, border: '1px solid' }}>
+                        {customer.loyalty.tier}
+                      </span>
+                    ) : '—'}
+                  </td>
+                  <td>
+                    {(customer.segments || []).length > 0 ? (
+                      <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                        {(customer.segments || []).map((segmentName) => (
+                          <span key={`${customer.id}-${segmentName}`} style={{ padding: '0.24rem 0.52rem', borderRadius: 999, background: '#f5f5f4', color: '#57534e', fontSize: '0.74rem', fontWeight: 600 }}>
+                            {segmentName}
+                          </span>
+                        ))}
+                      </div>
+                    ) : '—'}
+                  </td>
                   <td>
                     <div style={{ display: 'flex', gap: '0.35rem' }}>
-                      <button className="cf-btn outline sm" onClick={() => loadCustomerDetail(customer.id)}>Xem</button>
                       <button
                         className="cf-btn outline sm"
-                        onClick={() => {
-                          loadCustomerDetail(customer.id)
-                          setShowEditCustomer(true)
-                        }}
+                        onClick={() => handleViewCustomerLoyalty(customer)}
+                      >
+                        Loyalty
+                      </button>
+                      <button
+                        className="cf-btn outline sm"
+                        onClick={() => openEditCustomerModal(customer)}
                       >
                         Sửa
                       </button>
@@ -480,42 +580,50 @@ function CustomerServiceManagement() {
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '1rem' }}>
-        <div className="cf-card">
-          <div className="cf-card-header">
-            <h5>Hồ sơ khách hàng</h5>
-            {loadingCustomerDetail && <span style={{ color: 'var(--cf-text-muted)', fontSize: '0.85rem' }}>Đang tải...</span>}
-          </div>
-          <div className="cf-card-body">
-            {selectedCustomer ? (
-              <>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.55rem 1.25rem', marginBottom: '0.85rem' }}>
-                  {[['ID', selectedCustomer.id], ['Họ tên', selectedCustomer.fullName], ['Email', selectedCustomer.email], ['SĐT', selectedCustomer.phone], ['Địa chỉ', selectedCustomer.address], ['Ngày tạo', formatDateTime(selectedCustomer.createdAt)]].map(([label, val]) => (
-                    <div key={label}>
-                      <div style={{ fontSize: '0.75rem', color: 'var(--cf-text-muted)', fontWeight: 600, marginBottom: '0.1rem' }}>{label}</div>
-                      <div style={{ fontWeight: 500, wordBreak: 'break-all' }}>{val || '—'}</div>
-                    </div>
-                  ))}
-                </div>
-                <div style={{ borderTop: '1px solid var(--cf-border)', paddingTop: '0.75rem' }}>
-                  <div style={{ fontWeight: 700, marginBottom: '0.55rem', fontSize: '0.9rem' }}>Hạng thành viên & Điểm tích lũy</div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.55rem 1.25rem' }}>
-                    {[['Hạng', selectedCustomerLoyalty?.tier], ['Điểm', selectedCustomerLoyalty?.points], ['Giảm giá', `${selectedCustomerLoyalty?.discountPercent ?? 0}%`], ['Tổng chi tiêu', formatMoney(selectedCustomerLoyalty?.totalSpent)], ['Điểm lên hạng tiếp', selectedCustomerLoyalty?.pointsToNextTier ?? 0]].map(([label, val]) => (
-                      <div key={label}>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--cf-text-muted)', fontWeight: 600, marginBottom: '0.1rem' }}>{label}</div>
-                        <div style={{ fontWeight: 500 }}>{val ?? '—'}</div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div style={{ color: 'var(--cf-text-muted)' }}>Chọn một khách hàng ở bảng bên trên để xem chi tiết.</div>
-            )}
-          </div>
+      <div className="cf-card" style={{ marginBottom: '1rem', borderRadius: 18, overflow: 'hidden' }}>
+        <div className="cf-card-header">
+          <h5>Loyalty Tier & Điểm tích lũy</h5>
+          {loadingCustomerDetail && <span style={{ color: 'var(--cf-text-muted)', fontSize: '0.85rem' }}>Đang tải...</span>}
         </div>
+        <div className="cf-card-body" style={{ background: 'linear-gradient(180deg, #fff 0%, #fffaf5 100%)' }}>
+          {selectedCustomer ? (
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 1.3fr) repeat(auto-fit, minmax(160px, 1fr))', gap: '0.9rem' }}>
+              <div style={{ padding: '1rem', border: '1px solid #f1ddcd', borderRadius: 16, background: 'linear-gradient(135deg, #fff6ec 0%, #fff 100%)', boxShadow: '0 10px 30px rgba(74, 47, 29, 0.06)' }}>
+                <div style={{ fontSize: '0.78rem', color: 'var(--cf-text-muted)', marginBottom: '0.35rem' }}>Khách hàng</div>
+                <div style={{ fontWeight: 800, fontSize: '1.05rem' }}>{selectedCustomer.fullName || '—'}</div>
+                <div style={{ fontSize: '0.82rem', color: 'var(--cf-text-muted)', marginTop: '0.2rem' }}>{selectedCustomer.email || '—'}</div>
+                <div style={{ display: 'inline-flex', marginTop: '0.75rem', ...getTierTone(selectedCustomerLoyalty?.tier), padding: '0.34rem 0.7rem', borderRadius: 999, border: '1px solid', fontWeight: 700, fontSize: '0.78rem' }}>
+                  {selectedCustomerLoyalty?.tierDisplayName || selectedCustomerLoyalty?.tier || '---'}
+                </div>
+              </div>
+              <div style={{ padding: '0.95rem', border: '1px solid #ede7df', borderRadius: 14, background: '#fff' }}>
+                <div style={{ fontSize: '0.78rem', color: 'var(--cf-text-muted)', marginBottom: '0.35rem' }}>Hạng hiện tại</div>
+                <div style={{ fontWeight: 800 }}>{selectedCustomerLoyalty?.tierDisplayName || selectedCustomerLoyalty?.tier || '---'}</div>
+              </div>
+              <div style={{ padding: '0.95rem', border: '1px solid #ede7df', borderRadius: 14, background: '#fff' }}>
+                <div style={{ fontSize: '0.78rem', color: 'var(--cf-text-muted)', marginBottom: '0.35rem' }}>Điểm tích lũy</div>
+                <div style={{ fontWeight: 800, fontSize: '1.15rem' }}>{selectedCustomerLoyalty?.points ?? 0}</div>
+              </div>
+              <div style={{ padding: '0.95rem', border: '1px solid #ede7df', borderRadius: 14, background: '#fff' }}>
+                <div style={{ fontSize: '0.78rem', color: 'var(--cf-text-muted)', marginBottom: '0.35rem' }}>Giảm giá</div>
+                <div style={{ fontWeight: 800, fontSize: '1.15rem' }}>{selectedCustomerLoyalty?.discountPercent ?? 0}%</div>
+              </div>
+              <div style={{ padding: '0.95rem', border: '1px solid #ede7df', borderRadius: 14, background: '#fff' }}>
+                <div style={{ fontSize: '0.78rem', color: 'var(--cf-text-muted)', marginBottom: '0.35rem' }}>Tổng chi tiêu</div>
+                <div style={{ fontWeight: 800 }}>{formatMoney(selectedCustomerLoyalty?.totalSpent)}</div>
+              </div>
+              <div style={{ padding: '0.95rem', border: '1px solid #ede7df', borderRadius: 14, background: '#fff' }}>
+                <div style={{ fontSize: '0.78rem', color: 'var(--cf-text-muted)', marginBottom: '0.35rem' }}>Điểm lên hạng tiếp</div>
+                <div style={{ fontWeight: 800, fontSize: '1.15rem' }}>{selectedCustomerLoyalty?.pointsToNextTier ?? 0}</div>
+              </div>
+            </div>
+          ) : (
+            <div style={{ color: 'var(--cf-text-muted)', padding: '0.5rem 0' }}>Chọn nút Loyalty ở bảng khách hàng để xem hạng thành viên và điểm tích lũy.</div>
+          )}
+        </div>
+      </div>
 
-        <div className="cf-card">
+      <div className="cf-card" style={{ borderRadius: 18, overflow: 'hidden' }}>
           <div className="cf-card-header">
             <h5>Phân khúc khách hàng</h5>
             {canManageSegments && (
@@ -529,13 +637,16 @@ function CustomerServiceManagement() {
                 <div
                   key={segment.id}
                   className={`cf-list-item ${selectedSegment?.id === segment.id ? 'active' : ''}`}
-                  onClick={() => loadSegmentCustomers(segment, 0)}
-                  style={{ border: '1px solid var(--cf-border)', borderRadius: 8, padding: '0.6rem 0.75rem' }}
+                  onClick={() => setSelectedSegment(segment)}
+                  style={{ border: selectedSegment?.id === segment.id ? '1px solid #c58b57' : '1px solid var(--cf-border)', borderRadius: 14, padding: '0.9rem 1rem', background: selectedSegment?.id === segment.id ? '#fff7f1' : '#fff', boxShadow: selectedSegment?.id === segment.id ? '0 10px 22px rgba(197, 139, 87, 0.12)' : 'none', transition: 'all 0.18s ease' }}
                 >
                   <div>
-                    <div style={{ fontWeight: 600 }}>{segment.name}</div>
-                    <div style={{ color: 'var(--cf-text-muted)', fontSize: '0.8rem' }}>
-                      {segment.type} • {segment.loyaltyTier || '—'} • {segment.customerCount} khách
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                      <div style={{ fontWeight: 700 }}>{segment.name}</div>
+                      <span style={{ ...getSegmentTone(segment.type), padding: '0.22rem 0.5rem', borderRadius: 999, border: '1px solid', fontSize: '0.72rem', fontWeight: 700 }}>{getSegmentTone(segment.type).label}</span>
+                    </div>
+                    <div style={{ color: 'var(--cf-text-muted)', fontSize: '0.8rem', marginTop: '0.25rem' }}>
+                      {segment.loyaltyTier || 'Không ràng buộc hạng'} • {segment.customerCount} khách
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: '0.35rem' }}>
@@ -583,68 +694,7 @@ function CustomerServiceManagement() {
               </div>
             )}
           </div>
-        </div>
       </div>
-
-      {selectedSegment && (
-        <div className="cf-card" style={{ marginTop: '1rem' }}>
-          <div className="cf-card-header">
-            <h5>Khách hàng trong phân khúc: {selectedSegment.name}</h5>
-          </div>
-          <div style={{ overflowX: 'auto' }}>
-            <table className="cf-table">
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Họ tên</th>
-                  <th>Email</th>
-                  <th>SĐT</th>
-                  <th>Loyalty</th>
-                </tr>
-              </thead>
-              <tbody>
-                {segmentCustomers.map((customer) => (
-                  <tr key={customer.id}>
-                    <td>{customer.id}</td>
-                    <td>{customer.fullName || '—'}</td>
-                    <td>{customer.email || '—'}</td>
-                    <td>{customer.phone || '—'}</td>
-                    <td>{customer.loyalty?.tier || '—'}</td>
-                  </tr>
-                ))}
-                {segmentCustomers.length === 0 && (
-                  <tr>
-                    <td colSpan={5} style={{ textAlign: 'center', color: 'var(--cf-text-muted)', padding: '1.5rem' }}>
-                      Segment chưa có customer.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-          <div className="cf-card-body" style={{ borderTop: '1px solid var(--cf-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ color: 'var(--cf-text-muted)' }}>
-              Trang {(segmentCustomersPage?.number || 0) + 1} / {Math.max(segmentCustomersPage?.totalPages || 1, 1)}
-            </div>
-            <div style={{ display: 'flex', gap: '0.5rem' }}>
-              <button
-                className="cf-btn outline sm"
-                disabled={(segmentCustomersPage?.number || 0) <= 0}
-                onClick={() => loadSegmentCustomers(selectedSegment, (segmentCustomersPage?.number || 0) - 1)}
-              >
-                Trang trước
-              </button>
-              <button
-                className="cf-btn outline sm"
-                disabled={(segmentCustomersPage?.number || 0) + 1 >= (segmentCustomersPage?.totalPages || 0)}
-                onClick={() => loadSegmentCustomers(selectedSegment, (segmentCustomersPage?.number || 0) + 1)}
-              >
-                Trang sau
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {showCreateCustomer && (
         <div className="cf-modal-backdrop" onClick={() => setShowCreateCustomer(false)}>
@@ -706,14 +756,27 @@ function CustomerServiceManagement() {
           <div className="cf-modal" onClick={(e) => e.stopPropagation()}>
             <div className="cf-modal-header">
               <h4>Cập nhật thông tin khách hàng</h4>
+              {loadingCustomerDetail && <span style={{ color: 'var(--cf-text-muted)', fontSize: '0.82rem' }}>Đang tải dữ liệu...</span>}
               <button className="cf-modal-close" onClick={() => setShowEditCustomer(false)}>x</button>
             </div>
             <form onSubmit={handleUpdateCustomer}>
               <div className="cf-modal-body">
                 <div className="cf-form-group">
+                  <label className="cf-form-label">ID</label>
+                  <input
+                    className="cf-input"
+                    value={editCustomerForm.id}
+                    readOnly
+                  />
+                  <div style={{ marginTop: '0.35rem', fontSize: '0.82rem', color: 'var(--cf-text-muted)' }}>
+                    ID không thể thay đổi.
+                  </div>
+                </div>
+                <div className="cf-form-group">
                   <label className="cf-form-label">Họ tên</label>
                   <input
                     className="cf-input"
+                    disabled={loadingCustomerDetail}
                     value={editCustomerForm.fullName}
                     onChange={(e) => setEditCustomerForm((prev) => ({ ...prev, fullName: e.target.value }))}
                   />
@@ -723,22 +786,57 @@ function CustomerServiceManagement() {
                   <input
                     className="cf-input"
                     type="email"
+                    readOnly
                     value={editCustomerForm.email}
-                    onChange={(e) => setEditCustomerForm((prev) => ({ ...prev, email: e.target.value }))}
                   />
+                  <div style={{ marginTop: '0.35rem', fontSize: '0.82rem', color: 'var(--cf-text-muted)' }}>
+                    Email không thể thay đổi.
+                  </div>
                 </div>
                 <div className="cf-form-group">
                   <label className="cf-form-label">Số điện thoại</label>
                   <input
                     className="cf-input"
+                    disabled={loadingCustomerDetail}
                     value={editCustomerForm.phone}
                     onChange={(e) => setEditCustomerForm((prev) => ({ ...prev, phone: e.target.value }))}
                   />
                 </div>
                 <div className="cf-form-group">
+                  <label className="cf-form-label">Hạng thành viên</label>
+                  <input className="cf-input" value={editCustomerForm.loyaltyTier || '---'} readOnly />
+                  <div style={{ marginTop: '0.35rem', fontSize: '0.82rem', color: 'var(--cf-text-muted)' }}>
+                    Hạng thành viên được tính tự động theo điểm tích lũy hiện tại: {selectedCustomerLoyalty?.points ?? 0} điểm.
+                  </div>
+                </div>
+                <div className="cf-form-group">
+                  <label className="cf-form-label">Phân khúc</label>
+                  <select
+                    className="cf-select"
+                    disabled={loadingCustomerDetail}
+                    value={editCustomerForm.segments}
+                    onChange={(e) => setEditCustomerForm((prev) => ({ ...prev, segments: e.target.value }))}
+                  >
+                    <option value="">Không chọn phân khúc</option>
+                    {segments.map((segment) => (
+                      <option
+                        key={segment.id}
+                        value={String(segment.id)}
+                        disabled={segment.type === 'AUTO'}
+                      >
+                        {segment.type === 'MANUAL' ? segment.name : `${segment.name} (AUTO)`}
+                      </option>
+                    ))}
+                  </select>
+                  <div style={{ marginTop: '0.35rem', fontSize: '0.82rem', color: 'var(--cf-text-muted)' }}>
+                    Chỉ phân khúc MANUAL mới gán thủ công được.
+                  </div>
+                </div>
+                <div className="cf-form-group">
                   <label className="cf-form-label">Địa chỉ</label>
                   <input
                     className="cf-input"
+                    disabled={loadingCustomerDetail}
                     value={editCustomerForm.address}
                     onChange={(e) => setEditCustomerForm((prev) => ({ ...prev, address: e.target.value }))}
                   />
@@ -746,7 +844,7 @@ function CustomerServiceManagement() {
               </div>
               <div className="cf-modal-footer">
                 <button type="button" className="cf-btn outline" onClick={() => setShowEditCustomer(false)}>Hủy</button>
-                <button type="submit" className="cf-btn primary" disabled={updatingCustomer}>
+                <button type="submit" className="cf-btn primary" disabled={updatingCustomer || loadingCustomerDetail}>
                   {updatingCustomer ? 'Đang lưu...' : 'Lưu thay đổi'}
                 </button>
               </div>

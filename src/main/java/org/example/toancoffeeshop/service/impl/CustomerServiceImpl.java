@@ -143,10 +143,15 @@ public class CustomerServiceImpl implements CustomerService {
     // ════════════════════════════════════════════════════════════════
     @Override
     public Page<CustomerResponse> searchCustomers(
-            String keyword, LoyaltyTier tier, Long segmentId, Pageable pageable) {
+            String keyword,
+            LoyaltyTier tier,
+            Long segmentId,
+            boolean withoutTier,
+            boolean withoutSegment,
+            Pageable pageable) {
 
         return customerRepository
-                .searchCustomers(keyword, tier, segmentId, pageable)
+                .searchCustomers(keyword, tier, segmentId, withoutTier, withoutSegment, pageable)
                 .map(c -> {
                     LoyaltyAccount loyalty = loyaltyAccountRepository.findByCustomerId(c.getId()).orElse(null);
                     return toCustomerResponse(c, loyalty);
@@ -193,6 +198,21 @@ public class CustomerServiceImpl implements CustomerService {
                 .orElseThrow(() -> new ResourceNotFoundException("LoyaltyAccount", "customerId", customerId));
 
         return toLoyaltyResponse(loyalty);
+    }
+
+    @Override
+    @Transactional
+    public LoyaltyResponse updateLoyaltyTier(Long customerId, LoyaltyTier tier) {
+        Customer customer = findCustomer(customerId);
+
+        LoyaltyAccount loyalty = loyaltyAccountRepository.findByCustomerId(customerId)
+                .orElseGet(() -> loyaltyAccountRepository.save(
+                        LoyaltyAccount.builder().customer(customer).build()));
+
+        loyalty.setTier(tier);
+        LoyaltyAccount saved = loyaltyAccountRepository.save(loyalty);
+        log.info("[UPDATE LOYALTY] customerId={}, tier={}", customerId, tier);
+        return toLoyaltyResponse(saved);
     }
 
     @Override

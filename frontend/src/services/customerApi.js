@@ -29,12 +29,22 @@ export const searchCustomersForOrders = async ({ keyword = '', page = 0, size = 
   return data.data
 }
 
-export const searchCustomers = async ({ keyword, tier, segmentId, page = 0, size = 10 } = {}) => {
+export const searchCustomers = async ({
+  keyword,
+  tier,
+  segmentId,
+  withoutTier = false,
+  withoutSegment = false,
+  page = 0,
+  size = 10,
+} = {}) => {
   const { data } = await api.get('/api/customers', {
     params: {
       keyword: keyword || undefined,
       tier: tier || undefined,
       segmentId: segmentId || undefined,
+      withoutTier: withoutTier || undefined,
+      withoutSegment: withoutSegment || undefined,
       page,
       size,
       sort: 'createdAt,desc',
@@ -60,6 +70,11 @@ export const updateCustomerProfile = async (customerId, payload) => {
 
 export const getCustomerLoyalty = async (customerId) => {
   const { data } = await api.get(`/api/customers/${customerId}/loyalty`)
+  return data.data
+}
+
+export const updateCustomerLoyalty = async (customerId, tier) => {
+  const { data } = await api.put(`/api/customers/${customerId}/loyalty`, { tier })
   return data.data
 }
 
