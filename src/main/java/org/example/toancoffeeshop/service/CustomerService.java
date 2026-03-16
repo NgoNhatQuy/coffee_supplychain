@@ -29,7 +29,8 @@ public interface CustomerService {
     // ── Order History ──
     Page<OrderResponse> getOrderHistory(Long customerId, OrderStatus status, Pageable pageable);
     Page<OrderResponse> getMyOrderHistory(String email, OrderStatus status, Pageable pageable);
-
+    //  order detail
+    OrderResponse getOrderDetail(Long customerId, Long orderId);
     // ── Loyalty ──
     LoyaltyResponse getLoyalty(Long customerId);
     LoyaltyResponse updateLoyaltyTier(Long customerId, LoyaltyTier tier);
