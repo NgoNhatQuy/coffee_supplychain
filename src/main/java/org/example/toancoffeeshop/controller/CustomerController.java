@@ -2,10 +2,7 @@ package org.example.toancoffeeshop.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.example.toancoffeeshop.dto.request.AssignSegmentRequest;
-import org.example.toancoffeeshop.dto.request.CreateCustomerRequest;
-import org.example.toancoffeeshop.dto.request.SegmentRequest;
-import org.example.toancoffeeshop.dto.request.UpdateCustomerRequest;
+import org.example.toancoffeeshop.dto.request.*;
 import org.example.toancoffeeshop.dto.response.*;
 import org.example.toancoffeeshop.enums.LoyaltyTier;
 import org.example.toancoffeeshop.enums.OrderStatus;
@@ -279,5 +276,26 @@ public class CustomerController {
 
         customerService.removeCustomersFromSegment(segmentId, request);
         return ResponseEntity.ok(ApiResponse.success("Gỡ customer khỏi segment thành công"));
+    }
+
+    // ════════════════════════════════════════════════════════════════
+//  UPDATE ORDER STATUS
+// ════════════════════════════════════════════════════════════════
+
+    /**
+     * PUT /api/orders/{orderId}/status
+     * Cập nhật trạng thái đơn hàng
+     *
+     */
+    @PutMapping("/{orderId}/status")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_STAFF')")
+    public ResponseEntity<ApiResponse<OrderResponse>> updateOrderStatus(
+            @PathVariable Long orderId,
+            @Valid @RequestBody UpdateOrderStatusRequest request) {
+
+        OrderResponse response = customerService.updateOrderStatus(orderId, request);
+
+        return ResponseEntity.ok(
+                ApiResponse.success("Cập nhật trạng thái đơn hàng thành công", response));
     }
 }

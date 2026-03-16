@@ -2,10 +2,7 @@ package org.example.toancoffeeshop.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.example.toancoffeeshop.dto.request.AssignSegmentRequest;
-import org.example.toancoffeeshop.dto.request.CreateCustomerRequest;
-import org.example.toancoffeeshop.dto.request.SegmentRequest;
-import org.example.toancoffeeshop.dto.request.UpdateCustomerRequest;
+import org.example.toancoffeeshop.dto.request.*;
 import org.example.toancoffeeshop.dto.response.CustomerResponse;
 import org.example.toancoffeeshop.dto.response.LoyaltyResponse;
 import org.example.toancoffeeshop.dto.response.OrderResponse;
@@ -391,5 +388,29 @@ public class CustomerServiceImpl implements CustomerService {
                 .customerCount(count)
                 .createdAt(s.getCreatedAt())
                 .build();
+    }
+    // ════════════════════════════════════════════════════════════════
+    //  UPDATE ORDER STATUS
+    // ════════════════════════════════════════════════════════════════
+    @Override
+    @Transactional
+    public OrderResponse updateOrderStatus(Long orderId, UpdateOrderStatusRequest request) {
+
+        CustomerOrder order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order", "id", orderId));
+
+        // Không cho update nếu order đã hoàn thành hoặc đã hủy
+        if(order.getStatus() == OrderStatus.COMPLETED ||
+                order.getStatus() == OrderStatus.CANCELLED){
+            throw new BadRequestException("Đơn hàng đã hoàn thành hoặc bị hủy, không thể thay đổi trạng thái");
+        }
+
+        order.setStatus(request.getStatus());
+
+        CustomerOrder saved = orderRepository.save(order);
+
+        log.info("[UPDATE ORDER STATUS] orderId={}, status={}", orderId, request.getStatus());
+
+        return toOrderResponse(saved);
     }
 }

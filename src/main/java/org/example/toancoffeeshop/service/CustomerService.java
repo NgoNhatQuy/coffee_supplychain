@@ -1,9 +1,6 @@
 package org.example.toancoffeeshop.service;
 
-import org.example.toancoffeeshop.dto.request.AssignSegmentRequest;
-import org.example.toancoffeeshop.dto.request.CreateCustomerRequest;
-import org.example.toancoffeeshop.dto.request.SegmentRequest;
-import org.example.toancoffeeshop.dto.request.UpdateCustomerRequest;
+import org.example.toancoffeeshop.dto.request.*;
 import org.example.toancoffeeshop.dto.response.CustomerResponse;
 import org.example.toancoffeeshop.dto.response.LoyaltyResponse;
 import org.example.toancoffeeshop.dto.response.OrderResponse;
@@ -39,4 +36,7 @@ public interface CustomerService {
     void assignCustomersToSegment(Long segmentId, AssignSegmentRequest request);
     void removeCustomersFromSegment(Long segmentId, AssignSegmentRequest request);
     Page<CustomerResponse> getCustomersBySegment(Long segmentId, Pageable pageable);
+
+    // ── Order Status ──
+    OrderResponse updateOrderStatus(Long orderId, UpdateOrderStatusRequest request);
 }
