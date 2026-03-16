@@ -8,6 +8,7 @@ function Header() {
   const auth = getAuth()
   const roles = auth?.user?.roles || []
   const isAdmin = roles.includes('ROLE_ADMIN')
+  const isBackOffice = roles.some((role) => ['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF'].includes(role))
 
   const handleLogout = async () => {
     const refreshToken = getRefreshToken()
@@ -28,14 +29,19 @@ function Header() {
         <Navbar.Toggle aria-controls="main-navbar" />
         <Navbar.Collapse id="main-navbar">
           <Nav className="me-auto">
-            {!isAdmin && (
+            {!isBackOffice && (
               <Nav.Link as={Link} to="/">Trang chủ</Nav.Link>
-              
             )}
-            {isAdmin && (
+            {isBackOffice && (
               <>
-                <Nav.Link as={Link} to="/admin/users">Quản lý User</Nav.Link>
-                <Nav.Link as={Link} to="/admin/roles">Vai trò & Phân quyền</Nav.Link>
+                <Nav.Link as={Link} to="/admin/customers">Customer Service</Nav.Link>
+                <Nav.Link as={Link} to="/admin/customer-orders">Lịch sử đơn hàng</Nav.Link>
+                {isAdmin && (
+                  <>
+                    <Nav.Link as={Link} to="/admin/users">Quản lý User</Nav.Link>
+                    <Nav.Link as={Link} to="/admin/roles">Vai trò & Phân quyền</Nav.Link>
+                  </>
+                )}
               </>
             )}
           </Nav>
@@ -43,8 +49,9 @@ function Header() {
             {auth ? (
               <NavDropdown title={auth.user?.fullName || auth.user?.email || 'Tài khoản'} align="end">
                 <NavDropdown.Item as={Link} to="/profile">Cài đặt tài khoản</NavDropdown.Item>
+                {isBackOffice && <NavDropdown.Item as={Link} to="/admin/customer-orders">Lịch sử đơn hàng khách hàng</NavDropdown.Item>}
                 <NavDropdown.Divider />
-                {!isAdmin && (
+                {!isBackOffice && (
                   <>
                     <NavDropdown.Item as={Link} to="/">Trang chủ</NavDropdown.Item>
                     <NavDropdown.Divider />

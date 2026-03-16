@@ -1,7 +1,7 @@
 import { Navigate } from 'react-router-dom'
 import { getAuth } from '../services/authStorage'
 
-function AdminRoute({ children }) {
+function AdminRoute({ children, allowedRoles = ['ROLE_ADMIN'], fallbackPath = '/user-home' }) {
   const auth = getAuth()
 
   if (!auth) {
@@ -9,10 +9,10 @@ function AdminRoute({ children }) {
   }
 
   const roles = auth.user?.roles || []
-  const isAdmin = roles.includes('ROLE_ADMIN')
+  const isAllowed = roles.some((role) => allowedRoles.includes(role))
 
-  if (!isAdmin) {
-    return <Navigate to="/user-home" replace />
+  if (!isAllowed) {
+    return <Navigate to={fallbackPath} replace />
   }
 
   return children
