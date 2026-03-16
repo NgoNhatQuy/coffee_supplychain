@@ -23,6 +23,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -282,7 +285,14 @@ public class CustomerServiceImpl implements CustomerService {
     @Override
     @Transactional
     public void deleteSegment(Long id) {
-        Segment segment = findSegment(id);
+
+        Segment segment = segmentRepository.findById(id)
+                .orElseThrow(() -> new BadRequestException("Segment không tồn tại"));
+
+        if (segment.getType() == SegmentType.AUTO) {
+            throw new BadRequestException("Không thể xóa AUTO segment");
+        }
+
         segmentRepository.delete(segment);
     }
 
@@ -317,12 +327,29 @@ public class CustomerServiceImpl implements CustomerService {
 
     @Override
     public Page<CustomerResponse> getCustomersBySegment(Long segmentId, Pageable pageable) {
-        findSegment(segmentId);
-        return segmentRepository.findCustomersBySegmentId(segmentId, pageable)
-                .map(c -> {
-                    LoyaltyAccount loyalty = loyaltyAccountRepository.findByCustomerId(c.getId()).orElse(null);
-                    return toCustomerResponse(c, loyalty);
-                });
+
+        Segment segment = findSegment(segmentId);
+
+        Page<Customer> customers;
+
+        // AUTO segment -> lấy theo loyalty tier
+        if (segment.getType() == SegmentType.AUTO && segment.getLoyaltyTier() != null) {
+
+            customers = customerRepository.findByLoyaltyTier(segment.getLoyaltyTier(), pageable);
+        }
+        // MANUAL segment -> lấy theo bảng segment
+        else {
+            customers = segmentRepository.findCustomersBySegmentId(segmentId, pageable);
+
+        }
+
+        return customers.map(c -> {
+            LoyaltyAccount loyalty = loyaltyAccountRepository
+                    .findByCustomerId(c.getId())
+                    .orElse(null);
+
+            return toCustomerResponse(c, loyalty);
+        });
     }
 
     // ════════════════════════════════════════════════════════════════
@@ -339,21 +366,45 @@ public class CustomerServiceImpl implements CustomerService {
                 .orElseThrow(() -> new ResourceNotFoundException("Segment", "id", id));
     }
 
-    private CustomerResponse toCustomerResponse(Customer c, LoyaltyAccount loyalty) {
+    private CustomerResponse toCustomerResponse(Customer customer, LoyaltyAccount loyalty) {
+
+        Set<String> segmentNames = new HashSet<>();
+
+        // MANUAL segments
+        if (customer.getSegments() != null) {
+            customer.getSegments().forEach(s -> segmentNames.add(s.getName()));
+        }
+
+        // AUTO segments
+        if (loyalty != null) {
+            List<Segment> autoSegments =
+                    segmentRepository.findByLoyaltyTier(loyalty.getTier());
+
+            autoSegments.forEach(s -> segmentNames.add(s.getName()));
+        }
+
+        // loyalty response
+        LoyaltyResponse loyaltyResponse = null;
+
+        if (loyalty != null) {
+            loyaltyResponse = LoyaltyResponse.builder()
+                    .points(loyalty.getPoints())
+                    .tier(loyalty.getTier())
+                    .tierDisplayName(loyalty.getTier().name())
+                    .build();
+        }
+
         return CustomerResponse.builder()
-                .id(c.getId())
-                .fullName(c.getFullName())
-                .email(c.getEmail())
-                .phone(c.getPhone())
-                .address(c.getAddress())
-//                .dateOfBirth(c.getDateOfBirth())
-//                .gender(c.getGender())
-                .isActive(c.getIsActive())
-                .loyalty(loyalty != null ? toLoyaltyResponse(loyalty) : null)
-                .segments(c.getSegments() == null ? null :
-                        c.getSegments().stream().map(Segment::getName).collect(Collectors.toSet()))
-                .createdAt(c.getCreatedAt())
-                .updatedAt(c.getUpdatedAt())
+                .id(customer.getId())
+                .fullName(customer.getFullName())
+                .email(customer.getEmail())
+                .phone(customer.getPhone())
+                .address(customer.getAddress())
+                .isActive(customer.getIsActive())
+                .loyalty(loyaltyResponse)
+                .segments(segmentNames)
+                .createdAt(customer.getCreatedAt())
+                .updatedAt(customer.getUpdatedAt())
                 .build();
     }
 
