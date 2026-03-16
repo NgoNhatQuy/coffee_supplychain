@@ -94,7 +94,7 @@ function UserManagement() {
         const currentRoleIds = roles
             .filter((r) => user.roles?.includes(r.name))
             .map((r) => r.id)
-        setSelectedRoleIds(currentRoleIds)
+        setSelectedRoleIds(currentRoleIds.length > 0 ? [currentRoleIds[0]] : [])
         setShowAssign(true)
     }
 
@@ -122,26 +122,21 @@ function UserManagement() {
         }
     }
 
-    const toggleRoleId = (id) => {
-        // Prevent removing ROLE_ADMIN from self
+    const selectSingleRoleId = (id) => {
         if (isSelf(assignUser)) {
             const adminRole = roles.find((r) => r.name === 'ROLE_ADMIN')
-            if (adminRole && adminRole.id === id && selectedRoleIds.includes(id)) {
+            if (adminRole && adminRole.id !== id) {
                 setMsg({ text: 'Không thể bỏ ROLE_ADMIN khỏi chính bạn!', type: 'danger' })
                 return
             }
         }
-        setSelectedRoleIds((prev) =>
-            prev.includes(id) ? prev.filter((r) => r !== id) : [...prev, id],
-        )
+        setSelectedRoleIds([id])
     }
 
-    const toggleCreateRole = (name) => {
+    const handleCreateRoleChange = (roleName) => {
         setCreateForm((prev) => ({
             ...prev,
-            roleNames: prev.roleNames.includes(name)
-                ? prev.roleNames.filter((r) => r !== name)
-                : [...prev.roleNames, name],
+            roleNames: roleName ? [roleName] : [],
         }))
     }
 
@@ -317,15 +312,16 @@ function UserManagement() {
                                 </div>
                                 <div className="cf-form-group">
                                     <label className="cf-form-label">Roles</label>
-                                    <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+                                    <select
+                                        className="cf-select"
+                                        value={createForm.roleNames[0] || ''}
+                                        onChange={(e) => handleCreateRoleChange(e.target.value)}
+                                    >
+                                        <option value="">Chọn role</option>
                                         {roles.map((r) => (
-                                            <label key={r.id} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', cursor: 'pointer', fontSize: '0.9rem' }}>
-                                                <input type="checkbox" checked={createForm.roleNames.includes(r.name)}
-                                                       onChange={() => toggleCreateRole(r.name)} />
-                                                {r.name}
-                                            </label>
+                                            <option key={r.id} value={r.name}>{r.name}</option>
                                         ))}
-                                    </div>
+                                    </select>
                                 </div>
                             </div>
                             <div className="cf-modal-footer">
@@ -348,10 +344,18 @@ function UserManagement() {
                             <button className="cf-modal-close" onClick={() => setShowAssign(false)}>×</button>
                         </div>
                         <div className="cf-modal-body">
+                            <div style={{ marginBottom: '0.5rem', fontSize: '0.85rem', color: 'var(--cf-text-muted)' }}>
+                                Chỉ được chọn 1 role.
+                            </div>
                             {roles.map((r) => (
                                 <label key={r.id} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem', padding: '0.6rem 0', borderBottom: '1px solid #f0e8e0', cursor: 'pointer' }}>
-                                    <input type="checkbox" checked={selectedRoleIds.includes(r.id)}
-                                           onChange={() => toggleRoleId(r.id)} style={{ marginTop: '0.2rem' }} />
+                                    <input
+                                        type="radio"
+                                        name="assign-role"
+                                        checked={selectedRoleIds[0] === r.id}
+                                        onChange={() => selectSingleRoleId(r.id)}
+                                        style={{ marginTop: '0.2rem' }}
+                                    />
                                     <div>
                                         <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{r.name}</div>
                                         {r.description && <div style={{ fontSize: '0.8rem', color: 'var(--cf-text-muted)' }}>{r.description}</div>}
