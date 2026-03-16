@@ -98,6 +98,11 @@ export const deleteSegment = async (segmentId) => {
   return data
 }
 
+export const updateOrderStatus = async (orderId, status) => {
+  const { data } = await api.put(`/api/customers/${orderId}/status`, { status })
+  return data.data
+}
+
 export const getCustomersBySegment = async (segmentId, { page = 0, size = 10 } = {}) => {
   const { data } = await api.get(`/api/customers/segments/${segmentId}/customers`, {
     params: { page, size },

@@ -70,8 +70,6 @@ function CustomerServiceManagement() {
   const [selectedCustomerLoyalty, setSelectedCustomerLoyalty] = useState(null)
   const [loadingCustomerDetail, setLoadingCustomerDetail] = useState(false)
 
-  const [selectedCustomerIds, setSelectedCustomerIds] = useState([])
-
   const [showCreateCustomer, setShowCreateCustomer] = useState(false)
   const [creatingCustomer, setCreatingCustomer] = useState(false)
   const [createCustomerForm, setCreateCustomerForm] = useState({
@@ -79,6 +77,7 @@ function CustomerServiceManagement() {
     email: '',
     phone: '',
     address: '',
+    segmentId: '',
   })
 
   const [showEditCustomer, setShowEditCustomer] = useState(false)
@@ -203,12 +202,6 @@ function CustomerServiceManagement() {
     loadCustomerDetail(customer.id, customer)
   }
 
-  const toggleSelectCustomer = (customerId) => {
-    setSelectedCustomerIds((prev) =>
-      prev.includes(customerId) ? prev.filter((id) => id !== customerId) : [...prev, customerId],
-    )
-  }
-
   const handleCreateCustomer = async (e) => {
     e.preventDefault()
     setCreatingCustomer(true)
@@ -218,9 +211,10 @@ function CustomerServiceManagement() {
         email: createCustomerForm.email.trim(),
         phone: createCustomerForm.phone.trim() || undefined,
         address: createCustomerForm.address.trim() || undefined,
+        segmentId: createCustomerForm.segmentId ? Number(createCustomerForm.segmentId) : undefined,
       })
       setShowCreateCustomer(false)
-      setCreateCustomerForm({ fullName: '', email: '', phone: '', address: '' })
+      setCreateCustomerForm({ fullName: '', email: '', phone: '', address: '', segmentId: '' })
       setMessage({ text: 'Tạo customer thành công.', type: 'success' })
       fetchCustomers(0)
     } catch (err) {
@@ -269,7 +263,7 @@ function CustomerServiceManagement() {
             currentSegmentIds.map((segmentId) => removeCustomersFromSegment(segmentId, [targetCustomerId])),
           )
         }
-      } catch (segmentErr) {
+      } catch {
         segmentSyncFailed = true
       }
 
@@ -277,7 +271,7 @@ function CustomerServiceManagement() {
       setShowEditCustomer(false)
       setMessage({
         text: segmentSyncFailed
-          ? 'Đã cập nhật hồ sơ, nhưng chưa đồng bộ được phân khúc.'
+          ? 'Đã cập nhật hồ sơ, nhưng chưa đồng bộ được Segment.'
           : 'Cập nhật customer thành công.',
         type: segmentSyncFailed ? 'warning' : 'success',
       })
@@ -354,32 +348,6 @@ function CustomerServiceManagement() {
     }
   }
 
-  const handleAssignOrRemoveSegment = async (action) => {
-    if (!canManageSegments) return
-    if (!selectedSegment?.id) {
-      setMessage({ text: 'Vui lòng chọn segment trước.', type: 'warning' })
-      return
-    }
-    if (selectedCustomerIds.length === 0) {
-      setMessage({ text: 'Vui lòng tick chọn ít nhất một customer.', type: 'warning' })
-      return
-    }
-
-    try {
-      if (action === 'assign') {
-        await assignCustomersToSegment(selectedSegment.id, selectedCustomerIds)
-        setMessage({ text: 'Gán customer vào segment thành công.', type: 'success' })
-      } else {
-        await removeCustomersFromSegment(selectedSegment.id, selectedCustomerIds)
-        setMessage({ text: 'Gỡ customer khỏi segment thành công.', type: 'success' })
-      }
-      setSelectedCustomerIds([])
-      fetchCustomers(customersPage?.number || 0)
-    } catch (err) {
-      setError(err, 'Thao tác segment thất bại.')
-    }
-  }
-
   const customers = customersPage?.content || []
   const segments = segmentsPage?.content || []
   const autoSegmentsCount = segments.filter((segment) => segment.type === 'AUTO').length
@@ -408,7 +376,7 @@ function CustomerServiceManagement() {
         <div className="cf-card" style={{ borderRadius: 16, overflow: 'hidden', border: '1px solid #d9e6da', background: 'linear-gradient(135deg, #f5fff7 0%, #fff 100%)' }}>
           <div className="cf-card-body">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
-              <div style={{ color: '#40634a', fontWeight: 700 }}>Phân khúc khách hàng</div>
+              <div style={{ color: '#40634a', fontWeight: 700 }}>Segment khách hàng</div>
               <span style={{ fontSize: '0.74rem', padding: '0.28rem 0.55rem', borderRadius: 999, background: '#14532d', color: '#fff' }}>Segment</span>
             </div>
             <div style={{ fontSize: '2.1rem', fontWeight: 800, color: '#2f3c4d', lineHeight: 1 }}>{segmentsPage?.totalElements || 0}</div>
@@ -426,8 +394,8 @@ function CustomerServiceManagement() {
           <button className="cf-btn primary" onClick={() => setShowCreateCustomer(true)}>+ Thêm khách hàng</button>
         </div>
         <div className="cf-card-body" style={{ paddingBottom: '0.7rem', background: 'linear-gradient(180deg, #fffaf6 0%, #fff 100%)' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(240px,2fr) 1fr 1fr 1fr auto', gap: '0.75rem', alignItems: 'end', padding: '0.35rem', border: '1px solid #f1ddcd', borderRadius: 14, background: '#fff' }}>
-            <div>
+          <div style={{ display: 'flex', gap: '1rem', alignItems: 'end', flexWrap: 'wrap', padding: '0.45rem', border: '1px solid #f1ddcd', borderRadius: 14, background: '#fff' }}>
+            <div style={{ flex: '2 1 320px', minWidth: 260 }}>
               <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--cf-text-muted)', marginBottom: '0.25rem' }}>Tìm kiếm</label>
               <input
                 className="cf-input"
@@ -437,45 +405,48 @@ function CustomerServiceManagement() {
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); setCustomerQuery((prev) => ({ ...prev, keyword: keywordDraft.trim() })) } }}
               />
             </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--cf-text-muted)', marginBottom: '0.25rem' }}>Hạng thành viên</label>
+            <div style={{ flex: '1 1 170px', minWidth: 170 }}>
+              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--cf-text-muted)', marginBottom: '0.25rem' }}>Loyalty</label>
               <select
                 className="cf-select"
                 value={customerQuery.tier}
                 onChange={(e) => setCustomerQuery((prev) => ({ ...prev, tier: e.target.value }))}
+                style={{ width: '100%' }}
               >
-                <option value="">Tất cả hạng</option>
+                <option value="">Tất cả</option>
                 {LOYALTY_TIERS.filter(Boolean).map((tier) => (
                   <option key={tier} value={tier}>{tier}</option>
                 ))}
               </select>
             </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--cf-text-muted)', marginBottom: '0.25rem' }}>Phân khúc</label>
+            <div style={{ flex: '1 1 170px', minWidth: 170 }}>
+              <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--cf-text-muted)', marginBottom: '0.25rem' }}>Segment</label>
               <select
                 className="cf-select"
                 value={customerQuery.segmentId}
                 onChange={(e) => setCustomerQuery((prev) => ({ ...prev, segmentId: e.target.value }))}
+                style={{ width: '100%' }}
               >
-                <option value="">Tất cả phân khúc</option>
+                <option value="">Tất cả</option>
                 {segments.map((segment) => (
                   <option key={segment.id} value={segment.id}>{segment.name}</option>
                 ))}
               </select>
             </div>
-            <div>
+            <div style={{ flex: '0 1 140px', minWidth: 140 }}>
               <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--cf-text-muted)', marginBottom: '0.25rem' }}>Hiển thị</label>
               <select
                 className="cf-select"
                 value={customerQuery.size}
                 onChange={(e) => setCustomerQuery((prev) => ({ ...prev, size: Number(e.target.value) }))}
+                style={{ width: '100%' }}
               >
                 <option value={10}>10 / trang</option>
                 <option value={20}>20 / trang</option>
                 <option value={50}>50 / trang</option>
               </select>
             </div>
-            <button className="cf-btn primary" style={{ alignSelf: 'end' }} onClick={() => setCustomerQuery((prev) => ({ ...prev, keyword: keywordDraft.trim() }))} disabled={loadingCustomers}>
+            <button className="cf-btn primary" style={{ alignSelf: 'end', width: '110px', flex: '0 0 110px' }} onClick={() => setCustomerQuery((prev) => ({ ...prev, keyword: keywordDraft.trim() }))} disabled={loadingCustomers}>
               {loadingCustomers ? 'Đang tải...' : 'Lọc'}
             </button>
           </div>
@@ -485,7 +456,6 @@ function CustomerServiceManagement() {
           <table className="cf-table">
             <thead>
               <tr>
-                <th>Chọn</th>
                 <th>ID</th>
                 <th>Họ tên</th>
                 <th>Email</th>
@@ -498,7 +468,7 @@ function CustomerServiceManagement() {
             <tbody>
               {!loadingCustomers && customers.length === 0 && (
                 <tr>
-                  <td colSpan={8} style={{ textAlign: 'center', color: 'var(--cf-text-muted)', padding: '2rem' }}>
+                  <td colSpan={7} style={{ textAlign: 'center', color: 'var(--cf-text-muted)', padding: '2rem' }}>
                     Không có khách hàng phù hợp.
                   </td>
                 </tr>
@@ -506,13 +476,6 @@ function CustomerServiceManagement() {
 
               {customers.map((customer) => (
                 <tr key={customer.id}>
-                  <td>
-                    <input
-                      type="checkbox"
-                      checked={selectedCustomerIds.includes(customer.id)}
-                      onChange={() => toggleSelectCustomer(customer.id)}
-                    />
-                  </td>
                   <td>{customer.id}</td>
                   <td style={{ fontWeight: 600 }}>{customer.fullName || '—'}</td>
                   <td>{customer.email || '—'}</td>
@@ -580,120 +543,91 @@ function CustomerServiceManagement() {
         </div>
       </div>
 
-      <div className="cf-card" style={{ marginBottom: '1rem', borderRadius: 18, overflow: 'hidden' }}>
-        <div className="cf-card-header">
-          <h5>Loyalty Tier & Điểm tích lũy</h5>
-          {loadingCustomerDetail && <span style={{ color: 'var(--cf-text-muted)', fontSize: '0.85rem' }}>Đang tải...</span>}
-        </div>
-        <div className="cf-card-body" style={{ background: 'linear-gradient(180deg, #fff 0%, #fffaf5 100%)' }}>
-          {selectedCustomer ? (
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(220px, 1.3fr) repeat(auto-fit, minmax(160px, 1fr))', gap: '0.9rem' }}>
-              <div style={{ padding: '1rem', border: '1px solid #f1ddcd', borderRadius: 16, background: 'linear-gradient(135deg, #fff6ec 0%, #fff 100%)', boxShadow: '0 10px 30px rgba(74, 47, 29, 0.06)' }}>
-                <div style={{ fontSize: '0.78rem', color: 'var(--cf-text-muted)', marginBottom: '0.35rem' }}>Khách hàng</div>
-                <div style={{ fontWeight: 800, fontSize: '1.05rem' }}>{selectedCustomer.fullName || '—'}</div>
-                <div style={{ fontSize: '0.82rem', color: 'var(--cf-text-muted)', marginTop: '0.2rem' }}>{selectedCustomer.email || '—'}</div>
-                <div style={{ display: 'inline-flex', marginTop: '0.75rem', ...getTierTone(selectedCustomerLoyalty?.tier), padding: '0.34rem 0.7rem', borderRadius: 999, border: '1px solid', fontWeight: 700, fontSize: '0.78rem' }}>
-                  {selectedCustomerLoyalty?.tierDisplayName || selectedCustomerLoyalty?.tier || '---'}
-                </div>
-              </div>
-              <div style={{ padding: '0.95rem', border: '1px solid #ede7df', borderRadius: 14, background: '#fff' }}>
-                <div style={{ fontSize: '0.78rem', color: 'var(--cf-text-muted)', marginBottom: '0.35rem' }}>Hạng hiện tại</div>
-                <div style={{ fontWeight: 800 }}>{selectedCustomerLoyalty?.tierDisplayName || selectedCustomerLoyalty?.tier || '---'}</div>
-              </div>
-              <div style={{ padding: '0.95rem', border: '1px solid #ede7df', borderRadius: 14, background: '#fff' }}>
-                <div style={{ fontSize: '0.78rem', color: 'var(--cf-text-muted)', marginBottom: '0.35rem' }}>Điểm tích lũy</div>
-                <div style={{ fontWeight: 800, fontSize: '1.15rem' }}>{selectedCustomerLoyalty?.points ?? 0}</div>
-              </div>
-              <div style={{ padding: '0.95rem', border: '1px solid #ede7df', borderRadius: 14, background: '#fff' }}>
-                <div style={{ fontSize: '0.78rem', color: 'var(--cf-text-muted)', marginBottom: '0.35rem' }}>Giảm giá</div>
-                <div style={{ fontWeight: 800, fontSize: '1.15rem' }}>{selectedCustomerLoyalty?.discountPercent ?? 0}%</div>
-              </div>
-              <div style={{ padding: '0.95rem', border: '1px solid #ede7df', borderRadius: 14, background: '#fff' }}>
-                <div style={{ fontSize: '0.78rem', color: 'var(--cf-text-muted)', marginBottom: '0.35rem' }}>Tổng chi tiêu</div>
-                <div style={{ fontWeight: 800 }}>{formatMoney(selectedCustomerLoyalty?.totalSpent)}</div>
-              </div>
-              <div style={{ padding: '0.95rem', border: '1px solid #ede7df', borderRadius: 14, background: '#fff' }}>
-                <div style={{ fontSize: '0.78rem', color: 'var(--cf-text-muted)', marginBottom: '0.35rem' }}>Điểm lên hạng tiếp</div>
-                <div style={{ fontWeight: 800, fontSize: '1.15rem' }}>{selectedCustomerLoyalty?.pointsToNextTier ?? 0}</div>
-              </div>
-            </div>
-          ) : (
-            <div style={{ color: 'var(--cf-text-muted)', padding: '0.5rem 0' }}>Chọn nút Loyalty ở bảng khách hàng để xem hạng thành viên và điểm tích lũy.</div>
-          )}
-        </div>
-      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', alignItems: 'start' }}>
 
-      <div className="cf-card" style={{ borderRadius: 18, overflow: 'hidden' }}>
+        {/* ── Loyalty Tier ── */}
+        <div className="cf-card" style={{ borderRadius: 18, overflow: 'hidden' }}>
           <div className="cf-card-header">
-            <h5>Phân khúc khách hàng</h5>
+            <h5>Loyalty Tier & Điểm tích lũy</h5>
+            {loadingCustomerDetail && <span style={{ color: 'var(--cf-text-muted)', fontSize: '0.82rem' }}>Đang tải...</span>}
+          </div>
+          <div className="cf-card-body">
+            {selectedCustomer ? (
+              <>
+                {/* Customer info row */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.7rem 0.9rem', borderRadius: 12, background: 'linear-gradient(135deg, #fff6ec 0%, #fff 100%)', border: '1px solid #f1ddcd', marginBottom: '0.85rem' }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: 700, fontSize: '0.98rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{selectedCustomer.fullName || '—'}</div>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--cf-text-muted)', marginTop: '0.1rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{selectedCustomer.email || '—'}</div>
+                  </div>
+                  <span style={{ ...getTierTone(selectedCustomerLoyalty?.tier), padding: '0.28rem 0.65rem', borderRadius: 999, border: '1px solid', fontWeight: 700, fontSize: '0.76rem', whiteSpace: 'nowrap' }}>
+                    {selectedCustomerLoyalty?.tierDisplayName || selectedCustomerLoyalty?.tier || '---'}
+                  </span>
+                </div>
+                {/* Stats grid 2×2 */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.55rem' }}>
+                  {[
+                    { label: 'Điểm tích lũy', value: selectedCustomerLoyalty?.points ?? 0 },
+                    { label: 'Giảm giá', value: `${selectedCustomerLoyalty?.discountPercent ?? 0}%` },
+                    { label: 'Tổng chi tiêu', value: formatMoney(selectedCustomerLoyalty?.totalSpent) },
+                    { label: 'Điểm lên hạng tiếp', value: selectedCustomerLoyalty?.pointsToNextTier ?? 0 },
+                  ].map(({ label, value }) => (
+                    <div key={label} style={{ padding: '0.65rem 0.85rem', border: '1px solid #ede7df', borderRadius: 10, background: '#fafaf9' }}>
+                      <div style={{ fontSize: '0.75rem', color: 'var(--cf-text-muted)', marginBottom: '0.25rem' }}>{label}</div>
+                      <div style={{ fontWeight: 700, fontSize: '1rem' }}>{value}</div>
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <div style={{ color: 'var(--cf-text-muted)', padding: '1rem 0', textAlign: 'center', fontSize: '0.88rem' }}>
+                Chọn nút <strong>Loyalty</strong> ở bảng khách hàng để xem thông tin.
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* ── Segment ── */}
+        <div className="cf-card" style={{ borderRadius: 18, overflow: 'hidden' }}>
+          <div className="cf-card-header">
+            <h5>Segment khách hàng</h5>
             {canManageSegments && (
               <button className="cf-btn primary sm" onClick={openCreateSegmentModal}>+ Tạo segment</button>
             )}
           </div>
           <div className="cf-card-body" style={{ paddingTop: '0.25rem' }}>
-            {loadingSegments && <div style={{ color: 'var(--cf-text-muted)', marginBottom: '0.75rem' }}>Đang tải segment...</div>}
-            <div style={{ display: 'grid', gap: '0.5rem', maxHeight: 270, overflowY: 'auto', marginBottom: '0.85rem' }}>
+            {loadingSegments && <div style={{ color: 'var(--cf-text-muted)', marginBottom: '0.6rem', fontSize: '0.85rem' }}>Đang tải segment...</div>}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem', maxHeight: 320, overflowY: 'auto' }}>
               {segments.map((segment) => (
                 <div
                   key={segment.id}
-                  className={`cf-list-item ${selectedSegment?.id === segment.id ? 'active' : ''}`}
                   onClick={() => setSelectedSegment(segment)}
-                  style={{ border: selectedSegment?.id === segment.id ? '1px solid #c58b57' : '1px solid var(--cf-border)', borderRadius: 14, padding: '0.9rem 1rem', background: selectedSegment?.id === segment.id ? '#fff7f1' : '#fff', boxShadow: selectedSegment?.id === segment.id ? '0 10px 22px rgba(197, 139, 87, 0.12)' : 'none', transition: 'all 0.18s ease' }}
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', padding: '0.65rem 0.85rem', border: selectedSegment?.id === segment.id ? '1px solid #c58b57' : '1px solid var(--cf-border)', borderRadius: 10, background: selectedSegment?.id === segment.id ? '#fff7f1' : '#fff', cursor: 'pointer', transition: 'all 0.15s ease' }}
                 >
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
-                      <div style={{ fontWeight: 700 }}>{segment.name}</div>
-                      <span style={{ ...getSegmentTone(segment.type), padding: '0.22rem 0.5rem', borderRadius: 999, border: '1px solid', fontSize: '0.72rem', fontWeight: 700 }}>{getSegmentTone(segment.type).label}</span>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                      <span style={{ fontWeight: 700, fontSize: '0.9rem' }}>{segment.name}</span>
+                      <span style={{ ...getSegmentTone(segment.type), padding: '0.15rem 0.42rem', borderRadius: 999, border: '1px solid', fontSize: '0.7rem', fontWeight: 700 }}>{getSegmentTone(segment.type).label}</span>
                     </div>
-                    <div style={{ color: 'var(--cf-text-muted)', fontSize: '0.8rem', marginTop: '0.25rem' }}>
+                    <div style={{ color: 'var(--cf-text-muted)', fontSize: '0.78rem', marginTop: '0.15rem' }}>
                       {segment.loyaltyTier || 'Không ràng buộc hạng'} • {segment.customerCount} khách
                     </div>
                   </div>
-                  <div style={{ display: 'flex', gap: '0.35rem' }}>
+                  <div style={{ display: 'flex', gap: '0.3rem', flexShrink: 0 }}>
                     {canManageSegments && (
-                      <button
-                        className="cf-btn outline sm"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          openEditSegmentModal(segment)
-                        }}
-                      >
-                        Sửa
-                      </button>
+                      <button className="cf-btn outline sm" onClick={(e) => { e.stopPropagation(); openEditSegmentModal(segment) }}>Sửa</button>
                     )}
                     {canDeleteSegment && (
-                      <button
-                        className="cf-btn danger sm"
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          handleDeleteSegment(segment.id)
-                        }}
-                      >
-                        Xóa
-                      </button>
+                      <button className="cf-btn danger sm" onClick={(e) => { e.stopPropagation(); handleDeleteSegment(segment.id) }}>Xóa</button>
                     )}
                   </div>
                 </div>
               ))}
-              {segments.length === 0 && <div style={{ color: 'var(--cf-text-muted)' }}>Chưa có segment nào.</div>}
+              {segments.length === 0 && <div style={{ color: 'var(--cf-text-muted)', fontSize: '0.88rem', textAlign: 'center', padding: '1rem 0' }}>Chưa có segment nào.</div>}
             </div>
-
-            {canManageSegments && (
-              <div style={{ borderTop: '1px solid var(--cf-border)', paddingTop: '0.8rem' }}>
-                <div style={{ marginBottom: '0.5rem', color: 'var(--cf-text-muted)', fontSize: '0.85rem' }}>
-                  Tích chọn khách hàng ở bảng bên trái rồi thao tác với phân khúc đã chọn.
-                </div>
-                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                  <button className="cf-btn primary sm" onClick={() => handleAssignOrRemoveSegment('assign')}>
-                    Gán vào segment
-                  </button>
-                  <button className="cf-btn outline sm" onClick={() => handleAssignOrRemoveSegment('remove')}>
-                    Gỡ khỏi segment
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
+        </div>
+
       </div>
 
       {showCreateCustomer && (
@@ -738,6 +672,25 @@ function CustomerServiceManagement() {
                     value={createCustomerForm.address}
                     onChange={(e) => setCreateCustomerForm((prev) => ({ ...prev, address: e.target.value }))}
                   />
+                </div>
+                <div className="cf-form-group">
+                  <label className="cf-form-label">Segment</label>
+                  <select
+                    className="cf-select"
+                    value={createCustomerForm.segmentId}
+                    onChange={(e) => setCreateCustomerForm((prev) => ({ ...prev, segmentId: e.target.value }))}
+                    style={{ width: '100%' }}
+                  >
+                    <option value="">Không chọn Segment</option>
+                    {segments
+                      .filter((segment) => segment.type === 'MANUAL')
+                      .map((segment) => (
+                        <option key={segment.id} value={String(segment.id)}>{segment.name}</option>
+                      ))}
+                  </select>
+                  <div style={{ marginTop: '0.35rem', fontSize: '0.82rem', color: 'var(--cf-text-muted)' }}>
+                    Tùy chọn. Chỉ Segment MANUAL mới gán khi tạo khách hàng.
+                  </div>
                 </div>
               </div>
               <div className="cf-modal-footer">
@@ -803,21 +756,21 @@ function CustomerServiceManagement() {
                   />
                 </div>
                 <div className="cf-form-group">
-                  <label className="cf-form-label">Hạng thành viên</label>
+                  <label className="cf-form-label">Loyalty</label>
                   <input className="cf-input" value={editCustomerForm.loyaltyTier || '---'} readOnly />
                   <div style={{ marginTop: '0.35rem', fontSize: '0.82rem', color: 'var(--cf-text-muted)' }}>
-                    Hạng thành viên được tính tự động theo điểm tích lũy hiện tại: {selectedCustomerLoyalty?.points ?? 0} điểm.
+                    Loyalty được tính tự động theo điểm tích lũy hiện tại: {selectedCustomerLoyalty?.points ?? 0} điểm.
                   </div>
                 </div>
                 <div className="cf-form-group">
-                  <label className="cf-form-label">Phân khúc</label>
+                  <label className="cf-form-label">Segment</label>
                   <select
                     className="cf-select"
                     disabled={loadingCustomerDetail}
                     value={editCustomerForm.segments}
                     onChange={(e) => setEditCustomerForm((prev) => ({ ...prev, segments: e.target.value }))}
                   >
-                    <option value="">Không chọn phân khúc</option>
+                    <option value="">Không chọn Segment</option>
                     {segments.map((segment) => (
                       <option
                         key={segment.id}
@@ -829,7 +782,7 @@ function CustomerServiceManagement() {
                     ))}
                   </select>
                   <div style={{ marginTop: '0.35rem', fontSize: '0.82rem', color: 'var(--cf-text-muted)' }}>
-                    Chỉ phân khúc MANUAL mới gán thủ công được.
+                    Chỉ Segment MANUAL mới gán thủ công được.
                   </div>
                 </div>
                 <div className="cf-form-group">
@@ -896,6 +849,7 @@ function CustomerServiceManagement() {
                     <label className="cf-form-label">Loyalty tier (AUTO)</label>
                     <select
                       className="cf-select"
+                      style={{ width: '100%' }}
                       value={segmentForm.loyaltyTier}
                       onChange={(e) => setSegmentForm((prev) => ({ ...prev, loyaltyTier: e.target.value }))}
                       required
@@ -905,6 +859,9 @@ function CustomerServiceManagement() {
                         <option key={tier} value={tier}>{tier}</option>
                       ))}
                     </select>
+                    <div style={{ marginTop: '0.35rem', fontSize: '0.82rem', color: 'var(--cf-text-muted)' }}>
+                      Segment AUTO bắt buộc chọn Loyalty tier, không có tùy chọn không ràng buộc hạng.
+                    </div>
                   </div>
                 )}
               </div>

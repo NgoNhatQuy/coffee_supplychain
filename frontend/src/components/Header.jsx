@@ -71,12 +71,6 @@ function Header() {
                       Cài đặt tài khoản
                     </NavDropdown.Item>
 
-                    {isBackOffice && (
-                        <NavDropdown.Item as={Link} to="/admin/customer-orders">
-                          Lịch sử đơn hàng khách hàng
-                        </NavDropdown.Item>
-                    )}
-
                     <NavDropdown.Divider />
 
                     <NavDropdown.Item onClick={handleLogout}>

@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
-import { getCustomerOrderHistory, searchCustomersForOrders } from '../../services/customerApi'
+import { getCustomerOrderHistory, searchCustomersForOrders, updateOrderStatus } from '../../services/customerApi'
 
 const ORDER_STATUSES = ['', 'PENDING', 'CONFIRMED', 'PROCESSING', 'COMPLETED', 'CANCELLED']
 
@@ -67,6 +67,7 @@ function CustomerOrderHistoryManagement() {
   const [expandedOrderId, setExpandedOrderId] = useState(null)
   const [loadingOrders, setLoadingOrders] = useState(true)
   const [message, setMessage] = useState({ text: '', type: '' })
+  const [updatingOrderId, setUpdatingOrderId] = useState(null)
 
   const totalElements = ordersMaster.length
   const totalPages = Math.ceil(totalElements / size)
@@ -179,6 +180,24 @@ function CustomerOrderHistoryManagement() {
 
   const handleFilterOrders = () => {
     loadOrders({ keywordValue: keyword.trim(), statusValue: statusFilter })
+  }
+
+  const handleStatusChange = async (orderId, newStatus) => {
+    setUpdatingOrderId(orderId)
+    // Optimistic update: cập nhật UI ngay, revert nếu lỗi
+    const snapshot = ordersMaster
+    setOrdersMaster((prev) =>
+      prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o))
+    )
+    try {
+      await updateOrderStatus(orderId, newStatus)
+      setMessage({ text: 'Cập nhật trạng thái thành công.', type: 'success' })
+    } catch (err) {
+      setOrdersMaster(snapshot)
+      setMessage({ text: err.response?.data?.message || 'Cập nhật thất bại.', type: 'danger' })
+    } finally {
+      setUpdatingOrderId(null)
+    }
   }
 
   const totalAmountCurrentPage = orders.reduce((sum, order) => sum + Number(order.totalAmount || 0), 0)
@@ -320,6 +339,7 @@ function CustomerOrderHistoryManagement() {
               {orders.map((order) => {
                 const rowKey = `${order.customerId}-${order.id}`
                 const isExpanded = expandedOrderId === rowKey
+                const isReadOnlyStatus = order.status === 'COMPLETED' || order.status === 'CANCELLED'
                 return (
                   <Fragment key={rowKey}>
                     <tr>
@@ -331,19 +351,42 @@ function CustomerOrderHistoryManagement() {
                       <td>{order.status === 'CANCELLED' ? 'Hoàn lại toàn phần' : 'Đã thanh toán'}</td>
                       <td>{getShipmentLabel(order.status)}</td>
                       <td>
-                        <span
-                          style={{
-                            ...getStatusBadgeStyle(order.status),
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            borderRadius: 999,
-                            padding: '0.15rem 0.55rem',
-                            fontSize: '0.75rem',
-                            fontWeight: 700,
-                          }}
-                        >
-                          {normalizeStatusLabel(order.status)}
-                        </span>
+                        {isReadOnlyStatus ? (
+                          <span
+                            style={{
+                              ...getStatusBadgeStyle(order.status),
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              borderRadius: 999,
+                              padding: '0.15rem 0.55rem',
+                              fontSize: '0.75rem',
+                              fontWeight: 700,
+                            }}
+                          >
+                            {normalizeStatusLabel(order.status)}
+                          </span>
+                        ) : (
+                          <select
+                            value={order.status}
+                            disabled={updatingOrderId === order.id}
+                            onChange={(e) => handleStatusChange(order.id, e.target.value)}
+                            style={{
+                              ...getStatusBadgeStyle(order.status),
+                              border: 'none',
+                              borderRadius: 999,
+                              padding: '0.15rem 0.55rem',
+                              fontSize: '0.75rem',
+                              fontWeight: 700,
+                              cursor: updatingOrderId === order.id ? 'not-allowed' : 'pointer',
+                              outline: 'none',
+                              appearance: 'auto',
+                            }}
+                          >
+                            {ORDER_STATUSES.filter(Boolean).map((s) => (
+                              <option key={s} value={s}>{normalizeStatusLabel(s)}</option>
+                            ))}
+                          </select>
+                        )}
                       </td>
                       <td>{formatCurrency(order.totalAmount)}</td>
                       <td>{formatDateTime(order.createdAt)}</td>
