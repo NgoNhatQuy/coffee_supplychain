@@ -114,9 +114,19 @@ public class CustomerController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) LoyaltyTier tier,
             @RequestParam(required = false) Long segmentId,
+            @RequestParam(defaultValue = "false") boolean withoutTier,
+            @RequestParam(defaultValue = "false") boolean withoutSegment,
             @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
 
-        Page<CustomerResponse> result = customerService.searchCustomers(keyword, tier, segmentId, pageable);
+        Page<CustomerResponse> result = customerService.searchCustomers(
+                keyword,
+                tier,
+                segmentId,
+                withoutTier,
+                withoutSegment,
+                pageable
+        );
+
         return ResponseEntity.ok(ApiResponse.success("Danh sách customer", result));
     }
 
