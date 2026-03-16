@@ -39,6 +39,12 @@ api.interceptors.response.use(
       return Promise.reject(error)
     }
 
+    // Don't intercept auth endpoints (login/register) — they legitimately return 401
+    const url = originalRequest.url || ''
+    if (url.includes('/api/auth/login') || url.includes('/api/auth/register')) {
+      return Promise.reject(error)
+    }
+
     const refreshToken = getRefreshToken()
     if (!refreshToken) {
       clearAuth()
