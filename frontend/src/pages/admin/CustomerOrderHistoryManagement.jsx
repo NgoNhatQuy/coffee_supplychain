@@ -249,7 +249,7 @@ function CustomerOrderHistoryManagement() {
               <select className="cf-select" value={statusFilter} onChange={(e) => { const v = e.target.value; setStatusFilter(v); loadOrders({ keywordValue: keyword.trim(), statusValue: v }) }}>
                 <option value="">Tất cả trạng thái</option>
                 {ORDER_STATUSES.filter(Boolean).map((status) => (
-                  <option key={status} value={status}>{status}</option>
+                  <option key={status} value={status}>{normalizeStatusLabel(status)}</option>
                 ))}
               </select>
 
