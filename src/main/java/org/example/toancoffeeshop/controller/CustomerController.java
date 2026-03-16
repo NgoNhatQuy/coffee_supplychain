@@ -6,6 +6,7 @@ import org.example.toancoffeeshop.dto.request.AssignSegmentRequest;
 import org.example.toancoffeeshop.dto.request.CreateCustomerRequest;
 import org.example.toancoffeeshop.dto.request.SegmentRequest;
 import org.example.toancoffeeshop.dto.request.UpdateCustomerRequest;
+import org.example.toancoffeeshop.dto.request.UpdateCustomerLoyaltyRequest;
 import org.example.toancoffeeshop.dto.response.*;
 import org.example.toancoffeeshop.enums.LoyaltyTier;
 import org.example.toancoffeeshop.enums.OrderStatus;
@@ -107,8 +108,10 @@ public class CustomerController {
      * <p>
      * Params:
      * keyword   — tìm theo tên / email / phone
-     * tier      — lọc theo loyalty tier (BRONZE/SILVER/GOLD/PLATINUM)
-     * segmentId — lọc theo segment
+         * tier           — lọc theo loyalty tier (BRONZE/SILVER/GOLD/PLATINUM)
+         * segmentId      — lọc theo segment
+         * withoutTier    — lọc customer chưa có hạng
+         * withoutSegment — lọc customer chưa gán phân khúc
      * page, size, sort
      */
     @GetMapping
@@ -117,9 +120,17 @@ public class CustomerController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) LoyaltyTier tier,
             @RequestParam(required = false) Long segmentId,
+                        @RequestParam(required = false, defaultValue = "false") boolean withoutTier,
+                        @RequestParam(required = false, defaultValue = "false") boolean withoutSegment,
             @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
 
-        Page<CustomerResponse> result = customerService.searchCustomers(keyword, tier, segmentId, pageable);
+                Page<CustomerResponse> result = customerService.searchCustomers(
+                                keyword,
+                                tier,
+                                segmentId,
+                                withoutTier,
+                                withoutSegment,
+                                pageable);
         return ResponseEntity.ok(ApiResponse.success("Danh sách customer", result));
     }
 
@@ -159,6 +170,21 @@ public class CustomerController {
     public ResponseEntity<ApiResponse<LoyaltyResponse>> getLoyalty(@PathVariable Long id) {
         return ResponseEntity.ok(
                 ApiResponse.success("Thông tin loyalty", customerService.getLoyalty(id)));
+    }
+
+    /**
+     * PUT /api/customers/{id}/loyalty
+     * Cập nhật loyalty tier của customer
+     * Body: { tier: "BRONZE" | "SILVER" | "GOLD" | "PLATINUM" }
+     */
+    @PutMapping("/{id}/loyalty")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER')")
+    public ResponseEntity<ApiResponse<LoyaltyResponse>> updateLoyalty(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateCustomerLoyaltyRequest request) {
+
+        return ResponseEntity.ok(
+                ApiResponse.success("Cập nhật loyalty thành công", customerService.updateLoyaltyTier(id, request.getTier())));
     }
     // ════════════════════════════════════════════════════════════════
     //  CUSTOMER SELF - LOYALTY

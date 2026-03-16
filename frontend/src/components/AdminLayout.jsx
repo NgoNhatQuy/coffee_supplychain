@@ -61,14 +61,14 @@ function AdminLayout({ children, title }) {
 
           {isBackOffice && (
             <>
-              <div className="sidebar-section-title">Khach hang</div>
+              <div className="sidebar-section-title">Khách hàng</div>
               <Link
                 to="/admin/customer-orders"
                 className={`sidebar-link ${isActive('/admin/customer-orders')}`}
                 onClick={closeSidebar}
               >
                 <span className="sidebar-link-icon"><LuClipboardList size={18} /></span>
-                Lich su don hang
+                Lịch sử đơn hàng
               </Link>
               <Link
                 to="/admin/customers"
