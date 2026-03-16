@@ -561,7 +561,7 @@ function CustomerServiceManagement() {
                     <div style={{ fontSize: '0.8rem', color: 'var(--cf-text-muted)', marginTop: '0.1rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{selectedCustomer.email || '—'}</div>
                   </div>
                   <span style={{ ...getTierTone(selectedCustomerLoyalty?.tier), padding: '0.28rem 0.65rem', borderRadius: 999, border: '1px solid', fontWeight: 700, fontSize: '0.76rem', whiteSpace: 'nowrap' }}>
-                    {selectedCustomerLoyalty?.tierDisplayName || selectedCustomerLoyalty?.tier || '---'}
+                    {selectedCustomerLoyalty?.tier || '---'}
                   </span>
                 </div>
                 {/* Stats grid 2×2 */}
