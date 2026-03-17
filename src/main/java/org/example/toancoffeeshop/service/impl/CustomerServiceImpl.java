@@ -308,25 +308,6 @@ public class CustomerServiceImpl implements CustomerService {
                 .build();
     }
 
-    /**
-     * Cập nhật hạng thành viên cho khách hàng.
-     */
-    @Override
-    @Transactional
-    public LoyaltyResponse updateLoyaltyTier(Long customerId, LoyaltyTier tier) {
-        Customer customer = findCustomer(customerId);
-
-        LoyaltyAccount loyalty = loyaltyAccountRepository.findByCustomerId(customerId)
-                .orElseGet(() -> loyaltyAccountRepository.save(
-                        LoyaltyAccount.builder().customer(customer).build()));
-
-        loyalty.setTier(tier);
-        LoyaltyAccount saved = loyaltyAccountRepository.save(loyalty);
-        log.info("[UPDATE LOYALTY] customerId={}, tier={}", customerId, tier);
-        return toLoyaltyResponse(saved);
-    }
-
-
     // ========================================================================
     // 4. SEGMENT MANAGEMENT
     // ========================================================================

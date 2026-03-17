@@ -15,10 +15,20 @@ export const getMyOrderHistory = async ({ status, page = 0, size = 10 } = {}) =>
   return data.data
 }
 
+export const cancelMyOrder = async (orderId) => {
+  const { data } = await api.put(`/api/customers/me/orders/${orderId}/cancel`)
+  return data.data
+}
+
 export const getCustomerOrderHistory = async (customerId, { status, page = 0, size = 10 } = {}) => {
   const { data } = await api.get(`/api/customers/${customerId}/orders`, {
     params: buildOrderHistoryParams({ status, page, size }),
   })
+  return data.data
+}
+
+export const getCustomerOrderDetail = async (customerId, orderId) => {
+  const { data } = await api.get(`/api/customers/${customerId}/orders/${orderId}`)
   return data.data
 }
 
@@ -73,8 +83,8 @@ export const getCustomerLoyalty = async (customerId) => {
   return data.data
 }
 
-export const updateCustomerLoyalty = async (customerId, tier) => {
-  const { data } = await api.put(`/api/customers/${customerId}/loyalty`, { tier })
+export const getMyLoyalty = async () => {
+  const { data } = await api.get('/api/customers/me/loyalty')
   return data.data
 }
 
