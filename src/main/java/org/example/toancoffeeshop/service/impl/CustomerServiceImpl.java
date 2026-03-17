@@ -61,7 +61,7 @@ public class CustomerServiceImpl implements CustomerService {
         // Tạo customer
         Customer customer = Customer.builder()
                 .fullName(request.getFullName())
-                .email(request.getEmail().trim())
+                .email(request.getEmail() != null ? request.getEmail().trim() : null)
                 .phone(request.getPhone())
                 .address(request.getAddress())
 //                .dateOfBirth(request.getDateOfBirth())
@@ -571,11 +571,14 @@ public class CustomerServiceImpl implements CustomerService {
                                 : null
                 )
 
-                // SEGMENT (lấy segment đầu tiên nếu có)
+                // SEGMENT
                 .segmentName(
-                        c != null && !c.getSegments().isEmpty()
-                                ? c.getSegments().iterator().next().getName()
-                                : null
+                        c != null
+                                ? c.getSegments()
+                                .stream()
+                                .map(Segment::getName)
+                                .toList()
+                                : List.of()
                 )
 
                 .status(o.getStatus())
