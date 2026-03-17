@@ -23,6 +23,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -76,6 +77,7 @@ public class CustomerServiceImpl implements CustomerService {
                 .customer(saved)
                 .points(0)
                 .tier(LoyaltyTier.BRONZE)
+                .totalSpent(BigDecimal.ZERO)
                 .build();
         loyaltyAccountRepository.save(loyalty);
 
@@ -298,14 +300,7 @@ public class CustomerServiceImpl implements CustomerService {
         LoyaltyAccount loyalty = loyaltyAccountRepository.findByCustomerId(customer.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("LoyaltyAccount", "customerId", customer.getId()));
 
-        return LoyaltyResponse.builder()
-                .points(loyalty.getPoints())
-                .tier(loyalty.getTier())
-                .tierDisplayName(loyalty.getTier().name())
-                .discountPercent(loyalty.getTier().getDiscountPercent())
-                .totalSpent(loyalty.getTotalSpent())
-                .pointsToNextTier(0)
-                .build();
+        return toLoyaltyResponse(loyalty);
     }
 
     // ========================================================================

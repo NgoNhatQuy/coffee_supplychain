@@ -26,7 +26,7 @@ public class LoyaltyAccount {
     @Column(name = "points", nullable = false)
     private Integer points = 0;
 
-    // Tổng tiền đã chi (dùng để tính điểm: 10,000đ = 1 điểm)
+    // Tổng tiền đã chi
     @Builder.Default
     @Column(name = "total_spent", precision = 15, scale = 2)
     private BigDecimal totalSpent = BigDecimal.ZERO;
