@@ -1,13 +1,38 @@
 import "./UserHome.css";
-    
+import { useEffect, useState } from "react";
+
 function UserHome() {
+  const fullText =
+    "  Rất hân hạnh khi được chào đón bạn đến với Web của bọn mình ☕";
+
+  const [text, setText] = useState("");
+  const [isHover, setIsHover] = useState(false);
+
+  useEffect(() => {
+    if (!isHover) return;
+
+    let i = 0;
+    setText(""); 
+
+    const interval = setInterval(() => {
+      setText((prev) => prev + fullText.charAt(i));
+      i++;
+
+      if (i >= fullText.length) {
+        clearInterval(interval);
+      }
+    }, 30);
+
+    return () => clearInterval(interval);
+  }, [isHover]);
+
   return (
     <main className="user-home">
-      <img src="/bean.png" className="bean bean1" alt="" aria-hidden="true" />
-      <img src="/bean.png" className="bean bean2" alt="" aria-hidden="true" />
-      <img src="/bean.png" className="bean bean3" alt="" aria-hidden="true" />
-      <img src="/bean.png" className="bean bean4" alt="" aria-hidden="true" />
-      <img src="/bean.png" className="bean bean5" alt="" aria-hidden="true" />
+      <img src="/bean.png" className="bean bean1" alt="" />
+      <img src="/bean.png" className="bean bean2" alt="" />
+      <img src="/bean.png" className="bean bean3" alt="" />
+      <img src="/bean.png" className="bean bean4" alt="" />
+      <img src="/bean.png" className="bean bean5" alt="" />
 
       <div className="user-home__container">
         <div className="row align-items-center gy-4 banner">
@@ -18,14 +43,23 @@ function UserHome() {
               Hương vị của bạn là cảm hứng của chúng tôi.
             </h3>
           </div>
+
           <div className="col-12 col-lg-5 text-center BannerImage">
-            <div className="logo-box">
+            <div
+              className="logo-box"
+              onMouseEnter={() => setIsHover(true)}
+              onMouseLeave={() => setIsHover(false)}
+            >
               <img
                 className="user-home__logo"
                 src="/ToanCoffeeShop.png"
-                alt="Toan Coffee Shop logo"
+                alt="logo"
                 draggable="false"
               />
+
+              <div className="tooltip-text">
+                <span>{text}</span>
+              </div>
             </div>
           </div>
         </div>
