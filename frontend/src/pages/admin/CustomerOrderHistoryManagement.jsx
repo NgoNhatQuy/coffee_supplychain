@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
-import { getCustomerOrderHistory, searchCustomersForOrders, updateOrderStatus } from '../../services/customerApi'
+import { useEffect, useMemo, useState } from 'react'
+import { getCustomerOrderDetail, getCustomerOrderHistory, searchCustomersForOrders, updateOrderStatus } from '../../services/customerApi'
 
 const ORDER_STATUSES = ['', 'PENDING', 'CONFIRMED', 'PROCESSING', 'COMPLETED', 'CANCELLED']
 
@@ -64,7 +64,7 @@ function CustomerOrderHistoryManagement() {
   const [page, setPage] = useState(0)
   const [ordersMaster, setOrdersMaster] = useState([])
   const [filteredCustomerCount, setFilteredCustomerCount] = useState(0)
-  const [expandedOrderId, setExpandedOrderId] = useState(null)
+  const [detailDrawer, setDetailDrawer] = useState({ open: false, loading: false, order: null })
   const [loadingOrders, setLoadingOrders] = useState(true)
   const [message, setMessage] = useState({ text: '', type: '' })
   const [updatingOrderId, setUpdatingOrderId] = useState(null)
@@ -80,7 +80,9 @@ function CustomerOrderHistoryManagement() {
 
   const completedOrders = ordersMaster.filter((order) => order.status === 'COMPLETED').length
   const cancelledOrders = ordersMaster.filter((order) => order.status === 'CANCELLED').length
-  const totalAmountAllOrders = ordersMaster.reduce((sum, order) => sum + Number(order.totalAmount || 0), 0)
+  const totalAmountAllOrders = ordersMaster
+    .filter((order) => order.status === 'COMPLETED')
+    .reduce((sum, order) => sum + Number(order.totalAmount || 0), 0)
 
   const fetchAllCustomers = async (keywordValue = '') => {
     const customers = []
@@ -144,7 +146,6 @@ function CustomerOrderHistoryManagement() {
 
       if (customers.length === 0) {
         setOrdersMaster([])
-        setExpandedOrderId(null)
         setPage(0)
         setMessage({ text: 'Không tìm thấy khách hàng phù hợp.', type: 'warning' })
         return
@@ -159,7 +160,6 @@ function CustomerOrderHistoryManagement() {
       allRows.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
 
       setOrdersMaster(allRows)
-      setExpandedOrderId(null)
       setPage(0)
     } catch (err) {
       setMessage({ text: err.response?.data?.message || 'Không thể tải danh sách đơn hàng.', type: 'danger' })
@@ -200,7 +200,52 @@ function CustomerOrderHistoryManagement() {
     }
   }
 
-  const totalAmountCurrentPage = orders.reduce((sum, order) => sum + Number(order.totalAmount || 0), 0)
+  const openOrderDetailByRecord = async (order) => {
+    setDetailDrawer({ open: true, loading: true, order: null })
+    try {
+      const detail = await getCustomerOrderDetail(order.customerId, order.id)
+      setDetailDrawer({
+        open: true,
+        loading: false,
+        order: {
+          ...order,
+          ...detail,
+          customerName: detail.customerName || order.customerName,
+          customerEmail: detail.customerEmail || order.customerEmail,
+          customerPhone: detail.customerPhone || order.customerPhone,
+        },
+      })
+    } catch (err) {
+      setDetailDrawer({ open: true, loading: false, order: null })
+      setMessage({ text: err.response?.data?.message || 'Không thể tải chi tiết đơn hàng.', type: 'danger' })
+    }
+  }
+
+  const handleOpenOrderDetail = async (order) => {
+    await openOrderDetailByRecord(order)
+  }
+
+  const currentDrawerIndex = detailDrawer.order
+    ? orders.findIndex((order) => order.id === detailDrawer.order.id && order.customerId === detailDrawer.order.customerId)
+    : -1
+
+  const hasPrevDrawerOrder = currentDrawerIndex > 0
+  const hasNextDrawerOrder = currentDrawerIndex >= 0 && currentDrawerIndex < orders.length - 1
+
+  const handleNavigateDrawerOrder = async (direction) => {
+    if (detailDrawer.loading) return
+    const targetIndex = currentDrawerIndex + direction
+    if (targetIndex < 0 || targetIndex >= orders.length) return
+    await openOrderDetailByRecord(orders[targetIndex])
+  }
+
+  const handleCloseOrderDetail = () => {
+    setDetailDrawer({ open: false, loading: false, order: null })
+  }
+
+  const totalAmountCurrentPage = orders
+    .filter((order) => order.status === 'COMPLETED')
+    .reduce((sum, order) => sum + Number(order.totalAmount || 0), 0)
 
   return (
     <>
@@ -337,101 +382,62 @@ function CustomerOrderHistoryManagement() {
               )}
 
               {orders.map((order) => {
-                const rowKey = `${order.customerId}-${order.id}`
-                const isExpanded = expandedOrderId === rowKey
                 const isReadOnlyStatus = order.status === 'COMPLETED' || order.status === 'CANCELLED'
                 return (
-                  <Fragment key={rowKey}>
-                    <tr>
-                      <td style={{ fontWeight: 600, color: '#1b7ed6' }}>#{order.orderCode || order.id}</td>
-                      <td>
-                        <div style={{ fontWeight: 600 }}>{order.customerName || '—'}</div>
-                        <div style={{ color: 'var(--cf-text-muted)', fontSize: '0.8rem' }}>{order.customerEmail || '—'}</div>
-                      </td>
-                      <td>{order.status === 'CANCELLED' ? 'Hoàn lại toàn phần' : 'Đã thanh toán'}</td>
-                      <td>{getShipmentLabel(order.status)}</td>
-                      <td>
-                        {isReadOnlyStatus ? (
-                          <span
-                            style={{
-                              ...getStatusBadgeStyle(order.status),
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              borderRadius: 999,
-                              padding: '0.15rem 0.55rem',
-                              fontSize: '0.75rem',
-                              fontWeight: 700,
-                            }}
-                          >
-                            {normalizeStatusLabel(order.status)}
-                          </span>
-                        ) : (
-                          <select
-                            value={order.status}
-                            disabled={updatingOrderId === order.id}
-                            onChange={(e) => handleStatusChange(order.id, e.target.value)}
-                            style={{
-                              ...getStatusBadgeStyle(order.status),
-                              border: 'none',
-                              borderRadius: 999,
-                              padding: '0.15rem 0.55rem',
-                              fontSize: '0.75rem',
-                              fontWeight: 700,
-                              cursor: updatingOrderId === order.id ? 'not-allowed' : 'pointer',
-                              outline: 'none',
-                              appearance: 'auto',
-                            }}
-                          >
-                            {ORDER_STATUSES.filter(Boolean).map((s) => (
-                              <option key={s} value={s}>{normalizeStatusLabel(s)}</option>
-                            ))}
-                          </select>
-                        )}
-                      </td>
-                      <td>{formatCurrency(order.totalAmount)}</td>
-                      <td>{formatDateTime(order.createdAt)}</td>
-                      <td>
-                        <button className="cf-btn outline sm" onClick={() => setExpandedOrderId(isExpanded ? null : rowKey)}>
-                          {isExpanded ? 'Ẩn' : 'Xem'}
-                        </button>
-                      </td>
-                    </tr>
-                    {isExpanded && (
-                      <tr>
-                        <td colSpan={8} style={{ background: '#fcf8f4' }}>
-                          <div style={{ padding: '0.75rem 0.25rem' }}>
-                            <table className="cf-table" style={{ background: '#fff', border: '1px solid var(--cf-border)', borderRadius: 8 }}>
-                              <thead>
-                                <tr>
-                                  <th>Tên sản phẩm</th>
-                                  <th>Số lượng</th>
-                                  <th>Đơn giá</th>
-                                  <th>Thành tiền</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {(order.items || []).map((item, idx) => (
-                                  <tr key={`${order.id}-${item.productName || 'item'}-${idx}`}>
-                                    <td>{item.productName || '—'}</td>
-                                    <td>{item.quantity || 0}</td>
-                                    <td>{formatCurrency(item.unitPrice)}</td>
-                                    <td>{formatCurrency(item.subTotal)}</td>
-                                  </tr>
-                                ))}
-                                {(order.items || []).length === 0 && (
-                                  <tr>
-                                    <td colSpan={4} style={{ textAlign: 'center', color: 'var(--cf-text-muted)' }}>
-                                      Không có chi tiết sản phẩm.
-                                    </td>
-                                  </tr>
-                                )}
-                              </tbody>
-                            </table>
-                          </div>
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
+                  <tr key={`${order.customerId}-${order.id}`}>
+                    <td style={{ fontWeight: 600, color: '#1b7ed6' }}>#{order.orderCode || order.id}</td>
+                    <td>
+                      <div style={{ fontWeight: 600 }}>{order.customerName || '—'}</div>
+                      <div style={{ color: 'var(--cf-text-muted)', fontSize: '0.8rem' }}>{order.customerEmail || '—'}</div>
+                    </td>
+                    <td>{order.status === 'CANCELLED' ? 'Hoàn lại toàn phần' : 'Đã thanh toán'}</td>
+                    <td>{getShipmentLabel(order.status)}</td>
+                    <td>
+                      {isReadOnlyStatus ? (
+                        <span
+                          style={{
+                            ...getStatusBadgeStyle(order.status),
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            borderRadius: 999,
+                            padding: '0.15rem 0.55rem',
+                            fontSize: '0.75rem',
+                            fontWeight: 700,
+                          }}
+                        >
+                          {normalizeStatusLabel(order.status)}
+                        </span>
+                      ) : (
+                        <select
+                          value={order.status}
+                          disabled={updatingOrderId === order.id}
+                          onChange={(e) => handleStatusChange(order.id, e.target.value)}
+                          style={{
+                            ...getStatusBadgeStyle(order.status),
+                            border: 'none',
+                            borderRadius: 999,
+                            padding: '0.15rem 0.55rem',
+                            fontSize: '0.75rem',
+                            fontWeight: 700,
+                            cursor: updatingOrderId === order.id ? 'not-allowed' : 'pointer',
+                            outline: 'none',
+                            appearance: 'auto',
+                          }}
+                        >
+                          {ORDER_STATUSES.filter(Boolean).map((s) => (
+                            <option key={s} value={s}>{normalizeStatusLabel(s)}</option>
+                          ))}
+                        </select>
+                      )}
+                    </td>
+                    <td>{formatCurrency(order.totalAmount)}</td>
+                    <td>{formatDateTime(order.createdAt)}</td>
+                    <td>
+                      <button className="cf-btn outline sm" onClick={() => handleOpenOrderDetail(order)}>
+                        Xem
+                      </button>
+                    </td>
+                  </tr>
                 )
               })}
             </tbody>
@@ -460,6 +466,117 @@ function CustomerOrderHistoryManagement() {
           </div>
         </div>
       </div>
+
+      {detailDrawer.open && (
+        <div className="cf-modal-backdrop" onClick={handleCloseOrderDetail}>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              position: 'fixed',
+              top: 0,
+              right: 0,
+              width: 'min(560px, 100vw)',
+              height: '100vh',
+              background: '#fff',
+              borderLeft: '1px solid var(--cf-border)',
+              boxShadow: '-10px 0 28px rgba(0, 0, 0, 0.12)',
+              zIndex: 1060,
+              display: 'flex',
+              flexDirection: 'column',
+            }}
+          >
+            <div style={{ padding: '1rem 1.1rem', borderBottom: '1px solid var(--cf-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+              <h5 style={{ margin: 0 }}>Chi tiết đơn hàng</h5>
+              <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                <button
+                  className="cf-btn outline sm"
+                  onClick={() => handleNavigateDrawerOrder(-1)}
+                  disabled={detailDrawer.loading || !hasPrevDrawerOrder}
+                >
+                  Đơn trước
+                </button>
+                <button
+                  className="cf-btn outline sm"
+                  onClick={() => handleNavigateDrawerOrder(1)}
+                  disabled={detailDrawer.loading || !hasNextDrawerOrder}
+                >
+                  Đơn sau
+                </button>
+                <button className="cf-btn outline sm" onClick={handleCloseOrderDetail}>Đóng</button>
+              </div>
+            </div>
+
+            <div style={{ padding: '1rem 1.1rem', overflowY: 'auto', flex: 1 }}>
+              {detailDrawer.loading && (
+                <div style={{ color: 'var(--cf-text-muted)' }}>Đang tải chi tiết đơn hàng...</div>
+              )}
+
+              {!detailDrawer.loading && !detailDrawer.order && (
+                <div style={{ color: 'var(--cf-text-muted)' }}>Không có dữ liệu chi tiết đơn hàng.</div>
+              )}
+
+              {!detailDrawer.loading && detailDrawer.order && (
+                <>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.7rem', marginBottom: '0.9rem' }}>
+                    <div style={{ border: '1px solid var(--cf-border)', borderRadius: 10, padding: '0.65rem 0.75rem' }}>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--cf-text-muted)' }}>Mã đơn</div>
+                      <div style={{ fontWeight: 700 }}>{detailDrawer.order.orderCode || `#${detailDrawer.order.id}`}</div>
+                    </div>
+                    <div style={{ border: '1px solid var(--cf-border)', borderRadius: 10, padding: '0.65rem 0.75rem' }}>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--cf-text-muted)' }}>Trạng thái</div>
+                      <div style={{ fontWeight: 700 }}>{normalizeStatusLabel(detailDrawer.order.status)}</div>
+                    </div>
+                    <div style={{ border: '1px solid var(--cf-border)', borderRadius: 10, padding: '0.65rem 0.75rem' }}>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--cf-text-muted)' }}>Khách hàng</div>
+                      <div style={{ fontWeight: 700 }}>{detailDrawer.order.customerName || '—'}</div>
+                      <div style={{ color: 'var(--cf-text-muted)', fontSize: '0.8rem' }}>{detailDrawer.order.customerEmail || '—'}</div>
+                    </div>
+                    <div style={{ border: '1px solid var(--cf-border)', borderRadius: 10, padding: '0.65rem 0.75rem' }}>
+                      <div style={{ fontSize: '0.78rem', color: 'var(--cf-text-muted)' }}>Tổng tiền</div>
+                      <div style={{ fontWeight: 700 }}>{formatCurrency(detailDrawer.order.totalAmount)}</div>
+                    </div>
+                  </div>
+
+                  <div style={{ marginBottom: '0.7rem', color: 'var(--cf-text-muted)', fontSize: '0.82rem' }}>
+                    Ngày tạo: {formatDateTime(detailDrawer.order.createdAt)}
+                    {detailDrawer.order.note ? ` • Ghi chú: ${detailDrawer.order.note}` : ''}
+                  </div>
+
+                  <div style={{ overflowX: 'auto', border: '1px solid var(--cf-border)', borderRadius: 10 }}>
+                    <table className="cf-table" style={{ margin: 0 }}>
+                      <thead>
+                        <tr>
+                          <th>Tên sản phẩm</th>
+                          <th>Số lượng</th>
+                          <th>Đơn giá</th>
+                          <th>Thành tiền</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(detailDrawer.order.items || []).map((item, idx) => (
+                          <tr key={`${detailDrawer.order.id}-${item.productName || 'item'}-${idx}`}>
+                            <td>{item.productName || '—'}</td>
+                            <td>{item.quantity || 0}</td>
+                            <td>{formatCurrency(item.unitPrice)}</td>
+                            <td>{formatCurrency(item.subTotal)}</td>
+                          </tr>
+                        ))}
+                        {(detailDrawer.order.items || []).length === 0 && (
+                          <tr>
+                            <td colSpan={4} style={{ textAlign: 'center', color: 'var(--cf-text-muted)' }}>
+                              Không có chi tiết sản phẩm.
+                            </td>
+                          </tr>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </>
   )
 }

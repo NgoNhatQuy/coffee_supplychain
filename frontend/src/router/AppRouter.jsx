@@ -8,6 +8,7 @@ import RoleManagement from '../pages/admin/RoleManagement'
 import ResetPassword from '../pages/ResetPassword'
 import VerifyEmail from '../pages/VerifyEmail'
 import CustomerOrderHistory from '../pages/CustomerOrderHistory'
+import MyLoyalty from '../pages/MyLoyalty'
 import ProtectedRoute from '../components/ProtectedRoute'
 import AdminRoute from '../components/AdminRoute'
 import AdminLayout from '../components/AdminLayout'
@@ -52,6 +53,19 @@ function AppRouter() {
         }
       />
       <Route
+        path="/my-loyalty"
+        element={
+          <AdminRoute
+            allowedRoles={['ROLE_CUSTOMER', 'ROLE_USER']}
+            fallbackPath="/admin/customer-orders"
+          >
+            <AdminLayout title="Điểm tích lũy & hạng thành viên">
+              <MyLoyalty />
+            </AdminLayout>
+          </AdminRoute>
+        }
+      />
+      <Route
         path="/admin/users"
         element={
           <AdminRoute>
@@ -85,7 +99,7 @@ function AppRouter() {
         path="/admin/customers"
         element={
           <AdminRoute allowedRoles={['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF']}>
-            <AdminLayout title="Customer Service">
+            <AdminLayout title="Quản lý khách hàng">
               <CustomerServiceManagement />
             </AdminLayout>
           </AdminRoute>
