@@ -23,9 +23,13 @@ public class AuthController {
 
     @PostMapping("/request-registration-verification")
     public ResponseEntity<ApiResponse<Void>> requestRegistrationVerification(
-            @Valid @RequestBody ForgotPasswordRequest request) {
+            @Valid @RequestBody RegisterVerificationRequest request) {
+
         authService.requestRegistrationVerification(request.getEmail());
-        return ResponseEntity.ok(ApiResponse.success("Email xác thực đã được gửi. Vui lòng kiểm tra hộp thư."));
+
+        return ResponseEntity.ok(
+                ApiResponse.success("Email xác thực đã được gửi. Vui lòng kiểm tra hộp thư.")
+        );
     }
 
     @GetMapping("/verification-status")
@@ -121,8 +125,11 @@ public class AuthController {
      * Xóa refresh token → đăng xuất
      */
     @PostMapping("/logout")
-    public ResponseEntity<ApiResponse<Void>> logout(@Valid @RequestBody LogoutRequest request) {
-        authService.logout(request.getRefreshToken());
+    public ResponseEntity<ApiResponse<Void>> logout(
+            @RequestHeader("Refresh-Token") String refreshToken) {
+
+        authService.logout(refreshToken);
+
         return ResponseEntity.ok(ApiResponse.success("Đăng xuất thành công"));
     }
 

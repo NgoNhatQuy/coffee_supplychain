@@ -4,18 +4,14 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.example.toancoffeeshop.dto.request.*;
 import org.example.toancoffeeshop.dto.response.AuthResponse;
+import org.example.toancoffeeshop.dto.response.LoyaltyResponse;
 import org.example.toancoffeeshop.dto.response.UserResponse;
-import org.example.toancoffeeshop.entity.Customer;
-import org.example.toancoffeeshop.entity.RefreshToken;
-import org.example.toancoffeeshop.entity.Role;
-import org.example.toancoffeeshop.entity.User;
+import org.example.toancoffeeshop.entity.*;
+import org.example.toancoffeeshop.enums.LoyaltyTier;
 import org.example.toancoffeeshop.exception.BadRequestException;
 import org.example.toancoffeeshop.exception.ResourceNotFoundException;
 import org.example.toancoffeeshop.exception.UnauthorizedException;
-import org.example.toancoffeeshop.repository.CustomerRepository;
-import org.example.toancoffeeshop.repository.RefreshTokenRepository;
-import org.example.toancoffeeshop.repository.RoleRepository;
-import org.example.toancoffeeshop.repository.UserRepository;
+import org.example.toancoffeeshop.repository.*;
 import org.example.toancoffeeshop.service.AuthService;
 import org.example.toancoffeeshop.util.JwtUtil;
 import org.springframework.beans.factory.annotation.Value;
@@ -31,6 +27,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.nio.charset.StandardCharsets;
@@ -50,7 +47,7 @@ import java.util.stream.Collectors;
 public class AuthServiceImpl implements AuthService {
 
     private final UserRepository        userRepository;
-    private final CustomerRepository    customerRepository; // Thêm CustomerRepository
+    private final CustomerRepository    customerRepository;
     private final RoleRepository        roleRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordEncoder       passwordEncoder;
@@ -58,6 +55,7 @@ public class AuthServiceImpl implements AuthService {
     private final UserDetailsService    userDetailsService;
     private final JwtUtil               jwtUtil;
     private final JavaMailSender        mailSender;
+    private final LoyaltyAccountRepository loyaltyAccountRepository;
 
     @Value("${app.jwt.refresh-token-expiration}")
     private long refreshTokenExpiration;
@@ -133,6 +131,7 @@ public class AuthServiceImpl implements AuthService {
     @Override
     @Transactional
     public UserResponse register(RegisterRequest request) {
+
         String normalizedEmail = normalizeEmail(request.getEmail());
         cleanupExpiredRegistrationVerifications();
 
@@ -141,55 +140,137 @@ public class AuthServiceImpl implements AuthService {
             throw new BadRequestException("Vui lòng xác thực email trước khi tạo tài khoản");
         }
 
-        // 1. Xác nhận mật khẩu
+        // 1. Confirm password
         if (!request.getPassword().equals(request.getConfirmPassword())) {
             throw new BadRequestException("Xác nhận mật khẩu không khớp");
         }
 
-        // 2. Kiểm tra format mật khẩu
+        // 2. Validate password
         if (!isValidPassword(request.getPassword())) {
             throw new BadRequestException(
                     "Mật khẩu phải từ 8-50 ký tự, bao gồm chữ hoa, chữ thường, số và ký tự đặc biệt");
         }
 
-        // 3. Kiểm tra email tồn tại
+        // 3. Email đã có user chưa
         if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
-            throw new BadRequestException("Email đã tồn tại");
+            throw new BadRequestException(
+                    "Email đã được đăng ký. Vui lòng đăng nhập hoặc sử dụng chức năng quên mật khẩu.");
         }
 
-        // 4. Lấy role USER
+        // 4. Role USER
         Role roleUser = roleRepository.findByName("ROLE_USER")
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy ROLE_USER"));
 
-        // 5. Tạo người dùng (Chỉ chứa thông tin xác thực)
+        // 5. Create User
         User user = User.builder()
-            .email(normalizedEmail)
+                .email(normalizedEmail)
                 .password(passwordEncoder.encode(request.getPassword()))
                 .fullName(request.getFullName().trim())
                 .roles(Set.of(roleUser))
                 .isActive(true)
-            .isVerified(true)
-            .emailVerificationToken(null)
+                .isVerified(true)
                 .build();
 
         User savedUser = userRepository.save(user);
 
-        // 7. Tạo hồ sơ Khách hàng (Customer) gắn với User vừa tạo
-        Customer customer = Customer.builder()
-                .user(savedUser)
-                .email(savedUser.getEmail())
-                .fullName(savedUser.getFullName())
-                .phone(request.getPhone())
-                .address(request.getAddress())
-                .isActive(true)
-                .build();
+        // =================================================
+        // CUSTOMER
+        // =================================================
 
-        Customer savedCustomer = customerRepository.save(customer);
+        Customer customer = customerRepository
+                .findByEmailIgnoreCase(normalizedEmail)
+                .orElse(null);
+
+        Customer savedCustomer;
+
+        if (customer == null) {
+
+            // Khách hoàn toàn mới
+            customer = Customer.builder()
+                    .user(savedUser)
+                    .email(savedUser.getEmail())
+                    .fullName(savedUser.getFullName())
+                    .phone(request.getPhone())
+                    .address(request.getAddress())
+                    .isActive(true)
+                    .build();
+
+        } else {
+
+            // Khách đã tồn tại (ví dụ POS tạo trước)
+
+            if (customer.getUser() != null) {
+                throw new BadRequestException(
+                        "Email đã được đăng ký. Vui lòng đăng nhập hoặc sử dụng chức năng quên mật khẩu.");
+            }
+
+            // Link account
+            customer.setUser(savedUser);
+
+            // Update thông tin nếu khác
+            if (request.getFullName() != null &&
+                    !request.getFullName().equals(customer.getFullName())) {
+
+                log.info("Update customer name: {} -> {}",
+                        customer.getFullName(),
+                        request.getFullName());
+
+                customer.setFullName(request.getFullName().trim());
+            }
+
+            if (request.getPhone() != null &&
+                    !request.getPhone().equals(customer.getPhone())) {
+
+                log.info("Update customer phone: {} -> {}",
+                        customer.getPhone(),
+                        request.getPhone());
+
+                customer.setPhone(request.getPhone());
+            }
+
+            if (request.getAddress() != null &&
+                    !request.getAddress().equals(customer.getAddress())) {
+
+                log.info("Update customer address: {} -> {}",
+                        customer.getAddress(),
+                        request.getAddress());
+
+                customer.setAddress(request.getAddress());
+            }
+
+            customer.setIsActive(true);
+        }
+
+        savedCustomer = customerRepository.save(customer);
+
+        // =================================================
+        // LOYALTY ACCOUNT
+        // =================================================
+
+        LoyaltyAccount loyalty = loyaltyAccountRepository
+                .findByCustomerId(savedCustomer.getId())
+                .orElse(null);
+
+        if (loyalty == null) {
+
+            loyalty = LoyaltyAccount.builder()
+                    .customer(savedCustomer)
+                    .points(0)
+                    .totalSpent(BigDecimal.ZERO)
+                    .tier(LoyaltyTier.BRONZE)
+                    .build();
+
+            loyalty = loyaltyAccountRepository.save(loyalty);
+        }
+
+        // =================================================
+        // REMOVE VERIFY TOKEN
+        // =================================================
 
         pendingRegisterByEmail.remove(normalizedEmail);
         pendingRegisterByToken.remove(pending.token);
 
-        log.info("[ĐĂNG KÝ THÀNH CÔNG] {}", savedUser.getEmail());
+        log.info("[REGISTER SUCCESS] {}", savedUser.getEmail());
 
         return toUserResponse(savedUser, savedCustomer);
     }
@@ -232,16 +313,63 @@ public class AuthServiceImpl implements AuthService {
         User savedUser = userRepository.save(user);
 
         // 4. Tạo hồ sơ Customer để lưu thông tin liên hệ / giao hàng
-        Customer customer = Customer.builder()
-                .user(savedUser)
-                .email(savedUser.getEmail())
-                .fullName(savedUser.getFullName())
-                .phone(request.getPhone())
-                .address(request.getAddress()) // Địa chỉ lưu ở Customer
-                .isActive(true)
-                .build();
+        Customer customer = customerRepository
+                .findByEmailIgnoreCase(savedUser.getEmail())
+                .orElse(null);
 
-        Customer savedCustomer = customerRepository.save(customer);
+        Customer savedCustomer;
+
+        if (customer == null) {
+
+            // chưa có customer → tạo mới
+            customer = Customer.builder()
+                    .user(savedUser)
+                    .email(savedUser.getEmail())
+                    .fullName(savedUser.getFullName())
+                    .phone(request.getPhone())
+                    .address(request.getAddress())
+                    .isActive(true)
+                    .build();
+
+        } else {
+
+            // đã có customer
+            if (customer.getUser() != null) {
+                throw new BadRequestException("Email này đã có tài khoản đăng nhập");
+            }
+
+            // link user
+            customer.setUser(savedUser);
+
+            // cập nhật thông tin nếu khác
+            if (request.getFullName() != null &&
+                    !request.getFullName().equals(customer.getFullName())) {
+
+                log.warn("Tên khác với customer cũ: {} -> {}",
+                        customer.getFullName(),
+                        request.getFullName());
+
+                customer.setFullName(request.getFullName());
+            }
+
+            if (request.getPhone() != null &&
+                    !request.getPhone().equals(customer.getPhone())) {
+
+                log.warn("Phone khác với customer cũ: {} -> {}",
+                        customer.getPhone(),
+                        request.getPhone());
+
+                customer.setPhone(request.getPhone());
+            }
+
+            if (request.getAddress() != null &&
+                    !request.getAddress().equals(customer.getAddress())) {
+
+                customer.setAddress(request.getAddress());
+            }
+        }
+
+        savedCustomer = customerRepository.save(customer);
 
         // 5. Gửi email thông báo tài khoản đã được tạo
         sendAccountCreatedEmail(savedUser.getEmail(), request.getPassword());

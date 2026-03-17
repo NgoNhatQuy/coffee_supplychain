@@ -163,6 +163,7 @@ public class CustomerController {
 
     /** Get chi tiết đơn hàng */
     @GetMapping("/{id}/orders/{orderId}")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_STAFF')")
     public ResponseEntity<ApiResponse<OrderResponse>> getOrderDetail(
             @PathVariable Long id,
             @PathVariable Long orderId) {

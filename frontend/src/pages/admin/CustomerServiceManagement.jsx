@@ -72,6 +72,8 @@ function CustomerServiceManagement() {
 
   const [showCreateCustomer, setShowCreateCustomer] = useState(false)
   const [creatingCustomer, setCreatingCustomer] = useState(false)
+  const [createCustomerModalError, setCreateCustomerModalError] = useState('')
+  const [createCustomerFieldErrors, setCreateCustomerFieldErrors] = useState({})
   const [createCustomerForm, setCreateCustomerForm] = useState({
     fullName: '',
     email: '',
@@ -89,7 +91,7 @@ function CustomerServiceManagement() {
     phone: '',
     address: '',
     loyaltyTier: '',
-    segments: '',
+    segments: [],
   })
 
   const [segmentsPage, setSegmentsPage] = useState(null)
@@ -99,6 +101,7 @@ function CustomerServiceManagement() {
   const [showSegmentModal, setShowSegmentModal] = useState(false)
   const [segmentModalMode, setSegmentModalMode] = useState('create')
   const [savingSegment, setSavingSegment] = useState(false)
+  const [segmentModalError, setSegmentModalError] = useState('')
   const [segmentForm, setSegmentForm] = useState({
     name: '',
     description: '',
@@ -106,9 +109,32 @@ function CustomerServiceManagement() {
     loyaltyTier: '',
   })
 
-  const setError = (err, fallback) => {
-    setMessage({ text: err.response?.data?.message || fallback, type: 'danger' })
-  }
+  const getErrorMessage = useCallback((err, fallback) => (
+    err?.response?.data?.message
+      || err?.response?.data?.error
+      || err?.message
+      || fallback
+  ), [])
+
+  const getValidationErrors = useCallback((err) => {
+    const validationErrors = err?.response?.data?.data
+    if (validationErrors && typeof validationErrors === 'object' && !Array.isArray(validationErrors)) {
+      return validationErrors
+    }
+    return {}
+  }, [])
+
+  const pickFirstValidationError = useCallback((errors) => {
+    const entries = Object.entries(errors || {})
+    if (entries.length === 0) return {}
+    const [firstKey, firstMessage] = entries[0]
+    return { [firstKey]: firstMessage }
+  }, [])
+
+  const setError = useCallback((err, fallback) => {
+    setMessage({ text: getErrorMessage(err, fallback), type: 'danger' })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }, [getErrorMessage])
 
   const fetchCustomers = useCallback(
     async (page = 0) => {
@@ -128,7 +154,7 @@ function CustomerServiceManagement() {
         setLoadingCustomers(false)
       }
     },
-    [customerQuery],
+    [customerQuery, setError],
   )
 
   const fetchSegments = useCallback(async (page = 0) => {
@@ -141,7 +167,7 @@ function CustomerServiceManagement() {
     } finally {
       setLoadingSegments(false)
     }
-  }, [])
+  }, [setError])
 
   useEffect(() => {
     fetchCustomers(0)
@@ -161,9 +187,9 @@ function CustomerServiceManagement() {
       setSelectedCustomer(profile)
       setSelectedCustomerLoyalty(loyalty)
       const manualSegments = (segmentsPage?.content || []).filter((segment) => segment.type === 'MANUAL')
-      const selectedManualSegment = manualSegments.find((segment) =>
-        (profile.segments || customerFallback?.segments || []).includes(segment.name),
-      )
+      const selectedManualSegmentIds = manualSegments
+        .filter((segment) => (profile.segments || customerFallback?.segments || []).includes(segment.name))
+        .map((segment) => segment.id)
       setEditCustomerForm({
         id: profile.id || customerFallback?.id || '',
         fullName: profile.fullName || '',
@@ -171,7 +197,7 @@ function CustomerServiceManagement() {
         phone: profile.phone || '',
         address: profile.address || '',
         loyaltyTier: loyalty?.tier || customerFallback?.loyalty?.tier || '',
-        segments: selectedManualSegment ? String(selectedManualSegment.id) : '',
+        segments: selectedManualSegmentIds,
       })
     } catch (err) {
       setError(err, 'Không thể tải chi tiết customer.')
@@ -190,7 +216,7 @@ function CustomerServiceManagement() {
       phone: customer.phone || '',
       address: customer.address || '',
       loyaltyTier: customer.loyalty?.tier || '',
-      segments: '',
+      segments: [],
     })
     setShowEditCustomer(true)
     loadCustomerDetail(customer.id, customer)
@@ -204,24 +230,72 @@ function CustomerServiceManagement() {
 
   const handleCreateCustomer = async (e) => {
     e.preventDefault()
+    setCreateCustomerModalError('')
+    setCreateCustomerFieldErrors({})
+
+    const fullName = createCustomerForm.fullName.trim()
+    const email = createCustomerForm.email.trim()
+    const phone = createCustomerForm.phone.trim()
+    const address = createCustomerForm.address.trim()
+
+    let singleLocalError = {}
+    if (!fullName) {
+      singleLocalError = { fullName: 'Họ tên không được để trống' }
+    } else if (!email) {
+      singleLocalError = { email: 'Email không được để trống' }
+    } else if (!phone) {
+      singleLocalError = { phone: 'Số điện thoại không được để trống' }
+    } else if (!/^[0-9]{10,11}$/.test(phone)) {
+      singleLocalError = { phone: 'Số điện thoại không hợp lệ' }
+    } else if (!address) {
+      singleLocalError = { address: 'Địa chỉ không được để trống' }
+    }
+
+    if (Object.keys(singleLocalError).length > 0) {
+      setCreateCustomerModalError('')
+      setCreateCustomerFieldErrors(singleLocalError)
+      return
+    }
+
     setCreatingCustomer(true)
     try {
       await createCustomerAccount({
-        fullName: createCustomerForm.fullName.trim(),
-        email: createCustomerForm.email.trim(),
-        phone: createCustomerForm.phone.trim() || undefined,
-        address: createCustomerForm.address.trim() || undefined,
+        fullName,
+        email,
+        phone,
+        address,
         segmentId: createCustomerForm.segmentId ? Number(createCustomerForm.segmentId) : undefined,
       })
       setShowCreateCustomer(false)
+      setCreateCustomerModalError('')
+      setCreateCustomerFieldErrors({})
       setCreateCustomerForm({ fullName: '', email: '', phone: '', address: '', segmentId: '' })
       setMessage({ text: 'Tạo customer thành công.', type: 'success' })
       fetchCustomers(0)
     } catch (err) {
-      setError(err, 'Tạo customer thất bại.')
+      const validationErrors = getValidationErrors(err)
+      if (Object.keys(validationErrors).length > 0) {
+        setCreateCustomerModalError('')
+        setCreateCustomerFieldErrors(pickFirstValidationError(validationErrors))
+      } else {
+        setCreateCustomerModalError(getErrorMessage(err, 'Tạo customer thất bại.'))
+        setCreateCustomerFieldErrors({})
+      }
     } finally {
       setCreatingCustomer(false)
     }
+  }
+
+  const openCreateCustomerModal = () => {
+    setCreateCustomerModalError('')
+    setCreateCustomerFieldErrors({})
+    setShowCreateCustomer(true)
+  }
+
+  const closeCreateCustomerModal = () => {
+    setCreateCustomerModalError('')
+    setCreateCustomerFieldErrors({})
+    setShowCreateCustomer(false)
   }
 
   const handleUpdateCustomer = async (e) => {
@@ -236,8 +310,9 @@ function CustomerServiceManagement() {
       const currentSegmentIds = manualSegments
         .filter((segment) => currentSegmentNames.includes(segment.name))
         .map((segment) => segment.id)
-      const selectedSegmentId = editCustomerForm.segments ? Number(editCustomerForm.segments) : null
-      const selectedSegment = segments.find((segment) => segment.id === selectedSegmentId)
+      const selectedManualSegmentIds = (editCustomerForm.segments || [])
+        .map((segmentId) => Number(segmentId))
+        .filter((segmentId) => !Number.isNaN(segmentId))
 
       const updated = await updateCustomerProfile(targetCustomerId, {
         fullName: editCustomerForm.fullName.trim() || undefined,
@@ -248,19 +323,20 @@ function CustomerServiceManagement() {
 
       let segmentSyncFailed = false
       try {
-        if (selectedSegment && selectedSegment.type === 'MANUAL') {
-          await Promise.all(
-            currentSegmentIds
-              .filter((segmentId) => segmentId !== selectedSegment.id)
-              .map((segmentId) => removeCustomersFromSegment(segmentId, [targetCustomerId])),
-          )
+        const removedSegmentIds = currentSegmentIds
+          .filter((segmentId) => !selectedManualSegmentIds.includes(segmentId))
+        const addedSegmentIds = selectedManualSegmentIds
+          .filter((segmentId) => !currentSegmentIds.includes(segmentId))
 
-          if (!currentSegmentIds.includes(selectedSegment.id)) {
-            await assignCustomersToSegment(selectedSegment.id, [targetCustomerId])
-          }
-        } else if (!selectedSegment && currentSegmentIds.length > 0) {
+        if (removedSegmentIds.length > 0) {
           await Promise.all(
-            currentSegmentIds.map((segmentId) => removeCustomersFromSegment(segmentId, [targetCustomerId])),
+            removedSegmentIds.map((segmentId) => removeCustomersFromSegment(segmentId, [targetCustomerId])),
+          )
+        }
+
+        if (addedSegmentIds.length > 0) {
+          await Promise.all(
+            addedSegmentIds.map((segmentId) => assignCustomersToSegment(segmentId, [targetCustomerId])),
           )
         }
       } catch {
@@ -277,6 +353,7 @@ function CustomerServiceManagement() {
       })
       await loadCustomerDetail(targetCustomerId)
       fetchCustomers(customersPage?.number || 0)
+      fetchSegments(segmentsPage?.number || 0)
     } catch (err) {
       setError(err, 'Cập nhật customer thất bại.')
     } finally {
@@ -287,6 +364,7 @@ function CustomerServiceManagement() {
   const openCreateSegmentModal = () => {
     setSegmentModalMode('create')
     setSegmentForm({ name: '', description: '', type: 'MANUAL', loyaltyTier: '' })
+    setSegmentModalError('')
     setShowSegmentModal(true)
   }
 
@@ -299,6 +377,7 @@ function CustomerServiceManagement() {
       loyaltyTier: segment.loyaltyTier || '',
     })
     setSelectedSegment(segment)
+    setSegmentModalError('')
     setShowSegmentModal(true)
   }
 
@@ -324,9 +403,10 @@ function CustomerServiceManagement() {
         setMessage({ text: 'Cập nhật segment thành công.', type: 'success' })
       }
       setShowSegmentModal(false)
+      setSegmentModalError('')
       fetchSegments(segmentsPage?.number || 0)
     } catch (err) {
-      setError(err, 'Lưu segment thất bại.')
+      setSegmentModalError(err.response?.data?.message || 'Lưu segment thất bại.')
     } finally {
       setSavingSegment(false)
     }
@@ -334,7 +414,9 @@ function CustomerServiceManagement() {
 
   const handleDeleteSegment = async (segmentId) => {
     if (!canDeleteSegment) return
-    if (!window.confirm('Bạn chắc chắn muốn xóa segment này?')) return
+    const segment = segments.find((s) => s.id === segmentId)
+    const confirmed = window.confirm(`Xóa segment "${segment?.name || ''}"? Hành động này không thể hoàn tác.`)
+    if (!confirmed) return
 
     try {
       await deleteSegment(segmentId)
@@ -344,7 +426,7 @@ function CustomerServiceManagement() {
       setMessage({ text: 'Xóa segment thành công.', type: 'success' })
       fetchSegments(segmentsPage?.number || 0)
     } catch (err) {
-      setError(err, 'Xóa segment thất bại.')
+      window.alert(getErrorMessage(err, 'Xóa segment thất bại.'))
     }
   }
 
@@ -391,7 +473,7 @@ function CustomerServiceManagement() {
       <div className="cf-card" style={{ marginBottom: '1rem', borderRadius: 18, overflow: 'hidden' }}>
         <div className="cf-card-header">
           <h5>Danh sách khách hàng</h5>
-          <button className="cf-btn primary" onClick={() => setShowCreateCustomer(true)}>+ Thêm khách hàng</button>
+          <button className="cf-btn primary" onClick={openCreateCustomerModal}>+ Thêm khách hàng</button>
         </div>
         <div className="cf-card-body" style={{ paddingBottom: '0.7rem', background: 'linear-gradient(180deg, #fffaf6 0%, #fff 100%)' }}>
           <div style={{ display: 'flex', gap: '1rem', alignItems: 'end', flexWrap: 'wrap', padding: '0.45rem', border: '1px solid #f1ddcd', borderRadius: 14, background: '#fff' }}>
@@ -631,14 +713,20 @@ function CustomerServiceManagement() {
       </div>
 
       {showCreateCustomer && (
-        <div className="cf-modal-backdrop" onClick={() => setShowCreateCustomer(false)}>
+        <div className="cf-modal-backdrop" onClick={closeCreateCustomerModal}>
           <div className="cf-modal" onClick={(e) => e.stopPropagation()}>
             <div className="cf-modal-header">
               <h4>Thêm khách hàng mới</h4>
-              <button className="cf-modal-close" onClick={() => setShowCreateCustomer(false)}>x</button>
+              <button className="cf-modal-close" onClick={closeCreateCustomerModal}>x</button>
             </div>
             <form onSubmit={handleCreateCustomer}>
               <div className="cf-modal-body">
+                {createCustomerModalError && (
+                  <div className="cf-alert danger" style={{ marginBottom: '0.85rem' }}>
+                    <span>{createCustomerModalError}</span>
+                    <button type="button" className="cf-alert-close" onClick={() => setCreateCustomerModalError('')}>x</button>
+                  </div>
+                )}
                 <div className="cf-form-group">
                   <label className="cf-form-label">Họ tên *</label>
                   <input
@@ -647,31 +735,46 @@ function CustomerServiceManagement() {
                     value={createCustomerForm.fullName}
                     onChange={(e) => setCreateCustomerForm((prev) => ({ ...prev, fullName: e.target.value }))}
                   />
+                  {createCustomerFieldErrors.fullName && (
+                    <div style={{ marginTop: '0.35rem', fontSize: '0.82rem', color: '#b91c1c' }}>{createCustomerFieldErrors.fullName}</div>
+                  )}
                 </div>
                 <div className="cf-form-group">
-                  <label className="cf-form-label">Email</label>
+                  <label className="cf-form-label">Email *</label>
                   <input
                     className="cf-input"
                     type="email"
+                    required
                     value={createCustomerForm.email}
                     onChange={(e) => setCreateCustomerForm((prev) => ({ ...prev, email: e.target.value }))}
                   />
+                  {createCustomerFieldErrors.email && (
+                    <div style={{ marginTop: '0.35rem', fontSize: '0.82rem', color: '#b91c1c' }}>{createCustomerFieldErrors.email}</div>
+                  )}
                 </div>
                 <div className="cf-form-group">
-                  <label className="cf-form-label">Số điện thoại</label>
+                  <label className="cf-form-label">Số điện thoại *</label>
                   <input
                     className="cf-input"
+                    required
                     value={createCustomerForm.phone}
                     onChange={(e) => setCreateCustomerForm((prev) => ({ ...prev, phone: e.target.value }))}
                   />
+                  {createCustomerFieldErrors.phone && (
+                    <div style={{ marginTop: '0.35rem', fontSize: '0.82rem', color: '#b91c1c' }}>{createCustomerFieldErrors.phone}</div>
+                  )}
                 </div>
                 <div className="cf-form-group">
-                  <label className="cf-form-label">Địa chỉ</label>
+                  <label className="cf-form-label">Địa chỉ *</label>
                   <input
                     className="cf-input"
+                    required
                     value={createCustomerForm.address}
                     onChange={(e) => setCreateCustomerForm((prev) => ({ ...prev, address: e.target.value }))}
                   />
+                  {createCustomerFieldErrors.address && (
+                    <div style={{ marginTop: '0.35rem', fontSize: '0.82rem', color: '#b91c1c' }}>{createCustomerFieldErrors.address}</div>
+                  )}
                 </div>
                 <div className="cf-form-group">
                   <label className="cf-form-label">Segment</label>
@@ -694,7 +797,7 @@ function CustomerServiceManagement() {
                 </div>
               </div>
               <div className="cf-modal-footer">
-                <button type="button" className="cf-btn outline" onClick={() => setShowCreateCustomer(false)}>Hủy</button>
+                <button type="button" className="cf-btn outline" onClick={closeCreateCustomerModal}>Hủy</button>
                 <button type="submit" className="cf-btn primary" disabled={creatingCustomer}>
                   {creatingCustomer ? 'Đang tạo...' : 'Thêm khách hàng'}
                 </button>
@@ -764,25 +867,38 @@ function CustomerServiceManagement() {
                 </div>
                 <div className="cf-form-group">
                   <label className="cf-form-label">Segment</label>
-                  <select
-                    className="cf-select"
-                    disabled={loadingCustomerDetail}
-                    value={editCustomerForm.segments}
-                    onChange={(e) => setEditCustomerForm((prev) => ({ ...prev, segments: e.target.value }))}
-                  >
-                    <option value="">Không chọn Segment</option>
-                    {segments.map((segment) => (
-                      <option
-                        key={segment.id}
-                        value={String(segment.id)}
-                        disabled={segment.type === 'AUTO'}
-                      >
-                        {segment.type === 'MANUAL' ? segment.name : `${segment.name} (AUTO)`}
-                      </option>
-                    ))}
-                  </select>
+                  <div style={{ border: '1px solid var(--cf-border)', borderRadius: 10, padding: '0.6rem 0.7rem', maxHeight: 190, overflowY: 'auto', background: '#fff' }}>
+                    {segments.filter((segment) => segment.type === 'MANUAL').map((segment) => {
+                      const isChecked = (editCustomerForm.segments || []).includes(segment.id)
+                      return (
+                        <label key={segment.id} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.28rem 0' }}>
+                          <input
+                            type="checkbox"
+                            disabled={loadingCustomerDetail}
+                            checked={isChecked}
+                            onChange={(e) => {
+                              const checked = e.target.checked
+                              setEditCustomerForm((prev) => {
+                                const current = prev.segments || []
+                                return {
+                                  ...prev,
+                                  segments: checked
+                                    ? [...current, segment.id]
+                                    : current.filter((id) => id !== segment.id),
+                                }
+                              })
+                            }}
+                          />
+                          <span>{segment.name}</span>
+                        </label>
+                      )
+                    })}
+                    {segments.filter((segment) => segment.type === 'MANUAL').length === 0 && (
+                      <div style={{ color: 'var(--cf-text-muted)', fontSize: '0.84rem' }}>Chưa có segment MANUAL để gán.</div>
+                    )}
+                  </div>
                   <div style={{ marginTop: '0.35rem', fontSize: '0.82rem', color: 'var(--cf-text-muted)' }}>
-                    Chỉ Segment MANUAL mới gán thủ công được.
+                    Có thể chọn nhiều segment MANUAL. Segment AUTO được tính tự động theo loyalty tier.
                   </div>
                 </div>
                 <div className="cf-form-group">
@@ -815,6 +931,12 @@ function CustomerServiceManagement() {
             </div>
             <form onSubmit={handleSaveSegment}>
               <div className="cf-modal-body">
+                {segmentModalError && (
+                  <div className="cf-alert danger" style={{ marginBottom: '0.85rem' }}>
+                    <span>{segmentModalError}</span>
+                    <button type="button" className="cf-alert-close" onClick={() => setSegmentModalError('')}>x</button>
+                  </div>
+                )}
                 <div className="cf-form-group">
                   <label className="cf-form-label">Tên segment *</label>
                   <input

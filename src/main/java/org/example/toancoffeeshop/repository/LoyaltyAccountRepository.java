@@ -9,4 +9,5 @@ import java.util.Optional;
 @Repository
 public interface LoyaltyAccountRepository extends JpaRepository<LoyaltyAccount, Long> {
     Optional<LoyaltyAccount> findByCustomerId(Long customerId);
+    boolean existsByCustomerId(Long customerId);
 }

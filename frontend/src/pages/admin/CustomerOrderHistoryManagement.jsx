@@ -535,11 +535,22 @@ function CustomerOrderHistoryManagement() {
                       <div style={{ fontSize: '0.78rem', color: 'var(--cf-text-muted)' }}>Tổng tiền</div>
                       <div style={{ fontWeight: 700 }}>{formatCurrency(detailDrawer.order.totalAmount)}</div>
                     </div>
+                    {detailDrawer.order.customerAddress && (
+                      <div style={{ border: '1px solid var(--cf-border)', borderRadius: 10, padding: '0.65rem 0.75rem', gridColumn: '1 / -1' }}>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--cf-text-muted)' }}>Địa chỉ giao hàng</div>
+                        <div style={{ fontWeight: 600 }}>{detailDrawer.order.customerAddress}</div>
+                      </div>
+                    )}
+                    {detailDrawer.order.note && (
+                      <div style={{ border: '1px solid var(--cf-border)', borderRadius: 10, padding: '0.65rem 0.75rem', gridColumn: '1 / -1' }}>
+                        <div style={{ fontSize: '0.78rem', color: 'var(--cf-text-muted)' }}>Ghi chú</div>
+                        <div style={{ fontWeight: 600 }}>{detailDrawer.order.note}</div>
+                      </div>
+                    )}
                   </div>
 
                   <div style={{ marginBottom: '0.7rem', color: 'var(--cf-text-muted)', fontSize: '0.82rem' }}>
                     Ngày tạo: {formatDateTime(detailDrawer.order.createdAt)}
-                    {detailDrawer.order.note ? ` • Ghi chú: ${detailDrawer.order.note}` : ''}
                   </div>
 
                   <div style={{ overflowX: 'auto', border: '1px solid var(--cf-border)', borderRadius: 10 }}>
