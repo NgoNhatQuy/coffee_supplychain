@@ -19,7 +19,10 @@ public class AdminCreateUserRequest {
     @Size(min = 8, message = "Mật khẩu phải ít nhất 8 ký tự")
     private String password;
 
-    @Pattern(regexp = "^[0-9]{10,11}$", message = "Số điện thoại không hợp lệ")
+    @Pattern(
+            regexp = "^0[0-9]{9,10}$",
+            message = "Số điện thoại phải bắt đầu bằng 0 và có 10-11 chữ số"
+    )
     private String phone;
 
     private String address;
