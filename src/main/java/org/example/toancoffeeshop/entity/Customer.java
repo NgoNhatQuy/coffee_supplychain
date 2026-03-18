@@ -24,7 +24,7 @@ public class Customer {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // 🌟 THÊM LIÊN KẾT: Khóa ngoại liên kết với bảng User.
+
     // Có thể null trong trường hợp đây là "Khách vãng lai" (chưa tạo tài khoản app).
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", unique = true)
