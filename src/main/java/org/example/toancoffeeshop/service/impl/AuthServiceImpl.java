@@ -299,7 +299,7 @@ public class AuthServiceImpl implements AuthService {
             roles.add(role);
         }
 
-        // 3. Tạo user — isVerified=true, không cần verify email
+        // 3. Tạo user
         User user = User.builder()
                 .email(request.getEmail())
                 .password(passwordEncoder.encode(request.getPassword()))
@@ -312,7 +312,10 @@ public class AuthServiceImpl implements AuthService {
 
         User savedUser = userRepository.save(user);
 
-        // 4. Tạo hồ sơ Customer để lưu thông tin liên hệ / giao hàng
+        // =================================================
+        // CUSTOMER
+        // =================================================
+
         Customer customer = customerRepository
                 .findByEmailIgnoreCase(savedUser.getEmail())
                 .orElse(null);
@@ -341,7 +344,7 @@ public class AuthServiceImpl implements AuthService {
             // link user
             customer.setUser(savedUser);
 
-            // cập nhật thông tin nếu khác
+            // cập nhật nếu khác
             if (request.getFullName() != null &&
                     !request.getFullName().equals(customer.getFullName())) {
 
@@ -371,10 +374,35 @@ public class AuthServiceImpl implements AuthService {
 
         savedCustomer = customerRepository.save(customer);
 
-        // 5. Gửi email thông báo tài khoản đã được tạo
+        // =================================================
+        // LOYALTY ACCOUNT
+        // =================================================
+
+        LoyaltyAccount loyalty = loyaltyAccountRepository
+                .findByCustomerId(savedCustomer.getId())
+                .orElse(null);
+
+        if (loyalty == null) {
+
+            loyalty = LoyaltyAccount.builder()
+                    .customer(savedCustomer)
+                    .points(0)
+                    .totalSpent(BigDecimal.ZERO)
+                    .tier(LoyaltyTier.BRONZE)
+                    .build();
+
+            loyaltyAccountRepository.save(loyalty);
+        }
+
+        // =================================================
+        // EMAIL
+        // =================================================
+
         sendAccountCreatedEmail(savedUser.getEmail(), request.getPassword());
 
-        log.info("[QUẢN TRỊ VIÊN TẠO NGƯỜI DÙNG] Email: {} — Quyền: {}", savedUser.getEmail(), request.getRoleNames());
+        log.info("[QUẢN TRỊ VIÊN TẠO NGƯỜI DÙNG] Email: {} — Quyền: {}",
+                savedUser.getEmail(),
+                request.getRoleNames());
 
         return toUserResponse(savedUser, savedCustomer);
     }

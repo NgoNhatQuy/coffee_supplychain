@@ -412,9 +412,22 @@ function CustomerServiceManagement() {
     }
   }
 
-  const handleDeleteSegment = async (segmentId) => {
+  const handleDeleteSegment = async (segmentId, segmentFromRow = null) => {
     if (!canDeleteSegment) return
-    const segment = segments.find((s) => s.id === segmentId)
+
+    const segment = segmentFromRow || segments.find((s) => s.id === segmentId)
+
+    //thông báo xác nhận với các trường hợp chắc chắn xóa thất bại.
+    if (segment?.type === 'AUTO') {
+      window.alert('Không thể xóa AUTO segment')
+      return
+    }
+
+    if (Number(segment?.customerCount || 0) > 0) {
+      window.alert('Segment đang có customer, không thể xóa')
+      return
+    }
+
     const confirmed = window.confirm(`Xóa segment "${segment?.name || ''}"? Hành động này không thể hoàn tác.`)
     if (!confirmed) return
 
@@ -627,7 +640,7 @@ function CustomerServiceManagement() {
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', alignItems: 'start' }}>
 
-        {/* ── Loyalty Tier ── */}
+        {/* ── Hạng Loyalty ── */}
         <div className="cf-card" style={{ borderRadius: 18, overflow: 'hidden' }}>
           <div className="cf-card-header">
             <h5>Loyalty Tier & Điểm tích lũy</h5>
@@ -636,7 +649,7 @@ function CustomerServiceManagement() {
           <div className="cf-card-body">
             {selectedCustomer ? (
               <>
-                {/* Customer info row */}
+                {/* Dòng thông tin khách hàng */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '0.7rem 0.9rem', borderRadius: 12, background: 'linear-gradient(135deg, #fff6ec 0%, #fff 100%)', border: '1px solid #f1ddcd', marginBottom: '0.85rem' }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 700, fontSize: '0.98rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{selectedCustomer.fullName || '—'}</div>
@@ -646,7 +659,7 @@ function CustomerServiceManagement() {
                     {selectedCustomerLoyalty?.tier || '---'}
                   </span>
                 </div>
-                {/* Stats grid 2×2 */}
+
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.55rem' }}>
                   {[
                     { label: 'Điểm tích lũy', value: selectedCustomerLoyalty?.points ?? 0 },
@@ -700,7 +713,7 @@ function CustomerServiceManagement() {
                       <button className="cf-btn outline sm" onClick={(e) => { e.stopPropagation(); openEditSegmentModal(segment) }}>Sửa</button>
                     )}
                     {canDeleteSegment && (
-                      <button className="cf-btn danger sm" onClick={(e) => { e.stopPropagation(); handleDeleteSegment(segment.id) }}>Xóa</button>
+                      <button className="cf-btn danger sm" onClick={(e) => { e.stopPropagation(); handleDeleteSegment(segment.id, segment) }}>Xóa</button>
                     )}
                   </div>
                 </div>

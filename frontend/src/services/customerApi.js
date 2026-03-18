@@ -1,5 +1,6 @@
 import api from './api'
 
+// Tạo query params dùng chung cho các API lịch sử đơn hàng.
 const buildOrderHistoryParams = ({ status, page = 0, size = 10 } = {}) => {
   const params = { page, size }
   if (status) {
@@ -8,6 +9,9 @@ const buildOrderHistoryParams = ({ status, page = 0, size = 10 } = {}) => {
   return params
 }
 
+// ==========================
+// ĐƠN HÀNG CỦA KHÁCH HÀNG
+// ==========================
 export const getMyOrderHistory = async ({ status, page = 0, size = 10 } = {}) => {
   const { data } = await api.get('/api/customers/me/orders', {
     params: buildOrderHistoryParams({ status, page, size }),
@@ -32,6 +36,7 @@ export const getCustomerOrderDetail = async (customerId, orderId) => {
   return data.data
 }
 
+// Tìm khách hàng để phục vụ màn hình lịch sử đơn hàng.
 export const searchCustomersForOrders = async ({ keyword = '', page = 0, size = 10 } = {}) => {
   const { data } = await api.get('/api/customers', {
     params: { keyword: keyword || undefined, page, size, sort: 'createdAt,desc' },
@@ -39,6 +44,9 @@ export const searchCustomersForOrders = async ({ keyword = '', page = 0, size = 
   return data.data
 }
 
+// ==========================
+// QUẢN LÝ KHÁCH HÀNG
+// ==========================
 export const searchCustomers = async ({
   keyword,
   tier,
@@ -78,6 +86,9 @@ export const updateCustomerProfile = async (customerId, payload) => {
   return data.data
 }
 
+// ==========================
+// LOYALTY
+// ==========================
 export const getCustomerLoyalty = async (customerId) => {
   const { data } = await api.get(`/api/customers/${customerId}/loyalty`)
   return data.data
@@ -88,6 +99,9 @@ export const getMyLoyalty = async () => {
   return data.data
 }
 
+// ==========================
+// SEGMENT KHÁCH HÀNG
+// ==========================
 export const getSegments = async ({ page = 0, size = 20 } = {}) => {
   const { data } = await api.get('/api/customers/segments', { params: { page, size } })
   return data.data
@@ -108,6 +122,7 @@ export const deleteSegment = async (segmentId) => {
   return data
 }
 
+// Cập nhật trạng thái đơn hàng từ màn hình quản trị.
 export const updateOrderStatus = async (orderId, status) => {
   const { data } = await api.put(`/api/customers/${orderId}/status`, { status })
   return data.data

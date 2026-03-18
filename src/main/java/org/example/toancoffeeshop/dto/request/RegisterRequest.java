@@ -21,8 +21,8 @@ public class RegisterRequest {
     private String confirmPassword;
 
     @Pattern(
-            regexp = "^[0-9]{10,11}$",
-            message = "Số điện thoại không hợp lệ"
+            regexp = "^0[0-9]{9,10}$",
+            message = "Số điện thoại phải bắt đầu bằng 0 và có 10-11 chữ số"
     )
     private String phone;
 
