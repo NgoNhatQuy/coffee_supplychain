@@ -125,11 +125,8 @@ public class AuthController {
      * Xóa refresh token → đăng xuất
      */
     @PostMapping("/logout")
-    public ResponseEntity<ApiResponse<Void>> logout(
-            @RequestHeader("Refresh-Token") String refreshToken) {
-
-        authService.logout(refreshToken);
-
+    public ResponseEntity<ApiResponse<Void>> logout(@Valid @RequestBody LogoutRequest request) {
+        authService.logout(request.getRefreshToken());
         return ResponseEntity.ok(ApiResponse.success("Đăng xuất thành công"));
     }
 
