@@ -10,12 +10,6 @@ const TIER_LABELS = {
 }
 
 const TIER_ORDER = ['BRONZE', 'SILVER', 'GOLD', 'PLATINUM']
-const TIER_MIN_POINTS = {
-  BRONZE: 0,
-  SILVER: 1000,
-  GOLD: 5000,
-  PLATINUM: 10000,
-}
 
 const TIER_THEME = {
   BRONZE: {
@@ -90,32 +84,29 @@ function MyLoyalty() {
     }
 
     const nextTierCode = TIER_ORDER[idx + 1]
-    const nextMinPoints = TIER_MIN_POINTS[nextTierCode] ?? 0
+    const pointsToNextTier = Math.max(0, Number(loyalty?.pointsToNextTier ?? 0))
+
     return {
       nextTierLabel: TIER_LABELS[nextTierCode] || nextTierCode,
-      pointsToNextTier: Math.max(0, nextMinPoints - points),
+      pointsToNextTier,
     }
-  }, [tierCode, points])
+  }, [tierCode, loyalty?.pointsToNextTier])
 
   const progress = useMemo(() => {
     if (!loyalty) return 0
-    const idx = TIER_ORDER.indexOf(tierCode)
-    if (idx < 0 || idx >= TIER_ORDER.length - 1) return 100
 
-    const currentTier = TIER_ORDER[idx]
-    const nextTier = TIER_ORDER[idx + 1]
+    if (!nextTierInfo.nextTierLabel) return 100
 
-    const start = TIER_MIN_POINTS[currentTier]
-    const end = TIER_MIN_POINTS[nextTier]
-    if (end <= start) return 100
+    const totalWindow = points + nextTierInfo.pointsToNextTier
+    if (totalWindow <= 0) return 0
 
-    const ratio = ((points - start) / (end - start)) * 100
+    const ratio = (points / totalWindow) * 100
     return Math.max(0, Math.min(100, ratio))
-  }, [loyalty, tierCode, points])
+  }, [loyalty, nextTierInfo.nextTierLabel, nextTierInfo.pointsToNextTier, points])
 
   const currentTierIndex = TIER_ORDER.indexOf(tierCode)
   const nextTargetPoints = nextTierInfo.nextTierLabel
-    ? (TIER_MIN_POINTS[TIER_ORDER[currentTierIndex + 1]] ?? points)
+    ? points + nextTierInfo.pointsToNextTier
     : points
 
   const statCards = [
@@ -214,7 +205,7 @@ function MyLoyalty() {
         </div>
         <div className="cf-card-body" style={{ display: 'grid', gap: '0.85rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.84rem', color: 'var(--cf-text-muted)' }}>
-            <span>{TIER_MIN_POINTS[tierCode]} pts</span>
+            <span>Hiện tại: {points} pts</span>
             <span style={{ fontWeight: 600, color: tierTheme.accent }}>
               {nextTierInfo.nextTierLabel
                 ? `${nextTargetPoints} pts — ${nextTierInfo.nextTierLabel}`
@@ -273,7 +264,7 @@ function MyLoyalty() {
                     {TIER_LABELS[tier]}
                   </div>
                   <div style={{ fontSize: '0.82rem', color: 'var(--cf-text-muted)' }}>
-                    từ {TIER_MIN_POINTS[tier]} pts
+                    {isReached ? 'Đã đạt' : 'Chưa đạt'}
                   </div>
                 </div>
               )

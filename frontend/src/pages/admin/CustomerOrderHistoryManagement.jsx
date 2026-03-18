@@ -58,10 +58,13 @@ const getShipmentLabel = (status) => {
 }
 
 function CustomerOrderHistoryManagement() {
+  // State bộ lọc và phân trang phía client.
   const [keyword, setKeyword] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [size, setSize] = useState(10)
   const [page, setPage] = useState(0)
+
+  // Dữ liệu tổng được gom từ nhiều khách hàng, sau đó mới cắt trang để hiển thị.
   const [ordersMaster, setOrdersMaster] = useState([])
   const [filteredCustomerCount, setFilteredCustomerCount] = useState(0)
   const [detailDrawer, setDetailDrawer] = useState({ open: false, loading: false, order: null })
@@ -73,6 +76,7 @@ function CustomerOrderHistoryManagement() {
   const totalPages = Math.ceil(totalElements / size)
   const currentPage = totalPages === 0 ? 0 : Math.min(page, totalPages - 1)
 
+  // Chỉ lấy phần tử của trang hiện tại từ mảng tổng.
   const orders = useMemo(() => {
     const start = currentPage * size
     return ordersMaster.slice(start, start + size)
@@ -85,6 +89,7 @@ function CustomerOrderHistoryManagement() {
     .reduce((sum, order) => sum + Number(order.totalAmount || 0), 0)
 
   const fetchAllCustomers = async (keywordValue = '') => {
+    // Duyệt tất cả trang khách hàng theo từ khóa để lấy đủ dữ liệu.
     const customers = []
     let customersPage = 0
     const customersPageSize = 50
@@ -106,6 +111,7 @@ function CustomerOrderHistoryManagement() {
   }
 
   const fetchAllOrdersByCustomer = async (customer, status) => {
+    // Mỗi khách hàng có thể có nhiều trang đơn hàng, cần gom hết.
     const rows = []
     let orderPage = 0
     const orderPageSize = 50
@@ -137,6 +143,7 @@ function CustomerOrderHistoryManagement() {
   }
 
   const loadOrders = async ({ keywordValue = '', statusValue = '' } = {}) => {
+    // Luồng tải dữ liệu chính: khách hàng -> đơn hàng -> gộp và sắp xếp.
     setLoadingOrders(true)
     setMessage({ text: '', type: '' })
 
@@ -184,7 +191,7 @@ function CustomerOrderHistoryManagement() {
 
   const handleStatusChange = async (orderId, newStatus) => {
     setUpdatingOrderId(orderId)
-    // Optimistic update: cập nhật UI ngay, revert nếu lỗi
+    // Cập nhật lạc quan: đổi trạng thái trên UI trước, lỗi thì rollback.
     const snapshot = ordersMaster
     setOrdersMaster((prev) =>
       prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o))
@@ -229,6 +236,7 @@ function CustomerOrderHistoryManagement() {
     ? orders.findIndex((order) => order.id === detailDrawer.order.id && order.customerId === detailDrawer.order.customerId)
     : -1
 
+  // Điều hướng đơn trước/sau ngay trong danh sách của trang hiện tại.
   const hasPrevDrawerOrder = currentDrawerIndex > 0
   const hasNextDrawerOrder = currentDrawerIndex >= 0 && currentDrawerIndex < orders.length - 1
 
