@@ -30,6 +30,9 @@ public class User {
     @Column(name = "full_name", length = 100)
     private String fullName;
 
+    @Column(name = "balance")
+    private Double balance;
+
     @Column(name = "avatar_url", length = 500)
     private String avatarUrl;
 

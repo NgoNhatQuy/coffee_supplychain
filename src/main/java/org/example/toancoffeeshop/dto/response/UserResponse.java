@@ -18,6 +18,7 @@ public class UserResponse {
     private String fullName;
     private String phone;
     private String address;
+    private Double balance;
     private Boolean isActive;
     private Boolean isVerified;
     private Set<String> roles;

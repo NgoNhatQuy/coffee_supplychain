@@ -42,9 +42,14 @@ public class LoyaltyAccount {
         this.tier = LoyaltyTier.fromPoints(this.points);
     }
 
-    // Thêm điểm (10,000đ = 1 điểm)
+    // Thêm điểm (1,000đ = 1 điểm)
     public void addPoints(BigDecimal amount) {
-        int earnedPoints = amount.divide(BigDecimal.valueOf(10000), 0, java.math.RoundingMode.DOWN).intValue();
+        // Ensure totalSpent is not null
+        if (this.totalSpent == null) {
+            this.totalSpent = BigDecimal.ZERO;
+        }
+        
+        int earnedPoints = amount.divide(BigDecimal.valueOf(1000), 0, java.math.RoundingMode.DOWN).intValue();
         this.points     += earnedPoints;
         this.totalSpent  = this.totalSpent.add(amount);
         recalculateTier();

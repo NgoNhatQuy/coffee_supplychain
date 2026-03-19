@@ -547,6 +547,7 @@ public class AuthServiceImpl implements AuthService {
                 .fullName(user.getFullName())
                 .phone(customer != null ? customer.getPhone() : null)     // Lấy từ Customer
                 .address(customer != null ? customer.getAddress() : null) // Lấy từ Customer
+                .balance(user.getBalance())
                 .isActive(user.getIsActive())
                 .isVerified(user.getIsVerified())
                 .roles(user.getRoles() == null ? Set.of() :

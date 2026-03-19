@@ -2,10 +2,7 @@ package org.example.toancoffeeshop.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.example.toancoffeeshop.dto.request.AssignSegmentRequest;
-import org.example.toancoffeeshop.dto.request.CreateCustomerRequest;
-import org.example.toancoffeeshop.dto.request.SegmentRequest;
-import org.example.toancoffeeshop.dto.request.UpdateCustomerRequest;
+import org.example.toancoffeeshop.dto.request.*;
 import org.example.toancoffeeshop.dto.response.*;
 import org.example.toancoffeeshop.enums.LoyaltyTier;
 import org.example.toancoffeeshop.enums.OrderStatus;
@@ -17,6 +14,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -26,41 +24,36 @@ public class CustomerController {
 
     private final CustomerService customerService;
 
-    // ════════════════════════════════════════════════════════════════
-    //  PROFILE
-    // ════════════════════════════════════════════════════════════════
+    // =========================================================
+    // PROFILE
+    // =========================================================
 
-    /**
-     * POST /api/customers
-     * Tạo tài khoản customer mới
-     * Body: { fullName, email, phone, address, dateOfBirth, gender }
-     */
+    /** Create new customer account */
     @PostMapping
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_STAFF')")
     public ResponseEntity<ApiResponse<CustomerResponse>> createCustomer(
             @Valid @RequestBody CreateCustomerRequest request) {
 
         CustomerResponse response = customerService.createCustomer(request);
+
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Tạo customer thành công", response));
     }
 
-    /**
-     * GET /api/customers/{id}
-     * Xem profile customer
-     */
+    /** Get customer profile by id */
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_STAFF')")
     public ResponseEntity<ApiResponse<CustomerResponse>> getCustomer(@PathVariable Long id) {
+
         return ResponseEntity.ok(
-                ApiResponse.success("Thông tin customer", customerService.getCustomerById(id)));
+                ApiResponse.success(
+                        "Thông tin customer",
+                        customerService.getCustomerById(id)
+                )
+        );
     }
 
-    /**
-     * PUT /api/customers/{id}
-     * Cập nhật profile customer
-     * Body: { fullName, email, phone, address, dateOfBirth, gender } — field nào null thì giữ nguyên
-     */
+    /** Update customer profile */
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_STAFF')")
     public ResponseEntity<ApiResponse<CustomerResponse>> updateCustomer(
@@ -68,47 +61,91 @@ public class CustomerController {
             @Valid @RequestBody UpdateCustomerRequest request) {
 
         return ResponseEntity.ok(
-                ApiResponse.success("Cập nhật thành công", customerService.updateCustomer(id, request)));
+                ApiResponse.success(
+                        "Cập nhật thành công",
+                        customerService.updateCustomer(id, request)
+                )
+        );
     }
 
-    // ════════════════════════════════════════════════════════════════
-    //  SEARCH & FILTER
-    // ════════════════════════════════════════════════════════════════
+    // =========================================================
+    // CUSTOMER SELF - ORDER HISTORY
+    // =========================================================
 
-    /**
-     * GET /api/customers
-     * Tìm kiếm & lọc customer
-     *
-     * Params:
-     *   keyword   — tìm theo tên / email / phone
-     *   tier      — lọc theo loyalty tier (BRONZE/SILVER/GOLD/PLATINUM)
-     *   segmentId — lọc theo segment
-     *   page, size, sort
-     */
+    /** Customer xem lịch sử đơn hàng của chính mình */
+    @GetMapping("/me/orders")
+    @PreAuthorize("hasAnyAuthority('ROLE_CUSTOMER','ROLE_USER')")
+    public ResponseEntity<ApiResponse<Page<OrderResponse>>> getMyOrders(
+            @RequestParam(required = false) OrderStatus status,
+            @PageableDefault(size = 10) Pageable pageable,
+            Authentication authentication) {
+
+        String email = authentication.getName();
+
+        Page<OrderResponse> orders =
+                customerService.getMyOrderHistory(email, status, pageable);
+
+        return ResponseEntity.ok(
+                ApiResponse.success("Lịch sử đơn hàng của bạn", orders)
+        );
+    }
+
+    /** Customer hủy đơn hàng của mình */
+    @PutMapping("/me/orders/{orderId}/cancel")
+    @PreAuthorize("hasAnyAuthority('ROLE_CUSTOMER','ROLE_USER')")
+    public ResponseEntity<ApiResponse<OrderResponse>> cancelMyOrder(
+            @PathVariable Long orderId,
+            Authentication authentication) {
+
+        String email = authentication.getName();
+
+        OrderResponse response =
+                customerService.cancelMyOrder(orderId, email);
+
+        return ResponseEntity.ok(
+                ApiResponse.success("Hủy đơn hàng thành công", response)
+        );
+    }
+
+    // =========================================================
+    // SEARCH & FILTER
+    // =========================================================
+
+    /** Search & filter customers */
     @GetMapping
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_STAFF')")
     public ResponseEntity<ApiResponse<Page<CustomerResponse>>> searchCustomers(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) LoyaltyTier tier,
             @RequestParam(required = false) Long segmentId,
-            @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+            @RequestParam(defaultValue = "false") boolean withoutTier,
+            @RequestParam(defaultValue = "false") boolean withoutSegment,
+            @PageableDefault(
+                    size = 10,
+                    sort = "createdAt",
+                    direction = Sort.Direction.DESC
+            ) Pageable pageable) {
 
-        Page<CustomerResponse> result = customerService.searchCustomers(keyword, tier, segmentId, pageable);
-        return ResponseEntity.ok(ApiResponse.success("Danh sách customer", result));
+        Page<CustomerResponse> result =
+                customerService.searchCustomers(
+                        keyword,
+                        tier,
+                        segmentId,
+                        withoutTier,
+                        withoutSegment,
+                        pageable
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success("Danh sách customer", result)
+        );
     }
 
-    // ════════════════════════════════════════════════════════════════
-    //  ORDER HISTORY
-    // ════════════════════════════════════════════════════════════════
+    // =========================================================
+    // ORDER HISTORY
+    // =========================================================
 
-    /**
-     * GET /api/customers/{id}/orders
-     * Xem lịch sử đơn hàng của customer
-     *
-     * Params:
-     *   status — lọc theo trạng thái đơn hàng (PENDING/CONFIRMED/COMPLETED/...)
-     *   page, size
-     */
+    /** Admin/Staff xem lịch sử đơn hàng của customer */
     @GetMapping("/{id}/orders")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_STAFF')")
     public ResponseEntity<ApiResponse<Page<OrderResponse>>> getOrderHistory(
@@ -117,59 +154,113 @@ public class CustomerController {
             @PageableDefault(size = 10) Pageable pageable) {
 
         return ResponseEntity.ok(
-                ApiResponse.success("Lịch sử đơn hàng", customerService.getOrderHistory(id, status, pageable)));
+                ApiResponse.success(
+                        "Lịch sử đơn hàng",
+                        customerService.getOrderHistory(id, status, pageable)
+                )
+        );
     }
 
-    // ════════════════════════════════════════════════════════════════
-    //  LOYALTY TIER & POINTS
-    // ════════════════════════════════════════════════════════════════
+    /** Get chi tiết đơn hàng */
+    @GetMapping("/{id}/orders/{orderId}")
+    public ResponseEntity<ApiResponse<OrderResponse>> getOrderDetail(
+            @PathVariable Long id,
+            @PathVariable Long orderId) {
 
-    /**
-     * GET /api/customers/{id}/loyalty
-     * Xem thông tin loyalty tier & điểm của customer
-     */
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "Chi tiết đơn hàng",
+                        customerService.getOrderDetail(id, orderId)
+                )
+        );
+    }
+
+    /** Update trạng thái đơn hàng */
+    @PutMapping("/{orderId}/status")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_STAFF')")
+    public ResponseEntity<ApiResponse<OrderResponse>> updateOrderStatus(
+            @PathVariable Long orderId,
+            @Valid @RequestBody UpdateOrderStatusRequest request) {
+
+        OrderResponse response =
+                customerService.updateOrderStatus(orderId, request);
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "Cập nhật trạng thái đơn hàng thành công",
+                        response
+                )
+        );
+    }
+
+    // =========================================================
+    // LOYALTY
+    // =========================================================
+
+    /** Customer tự xem loyalty của mình */
+    @GetMapping("/me/loyalty")
+    public ResponseEntity<ApiResponse<LoyaltyResponse>> getMyLoyalty(
+            Authentication authentication) {
+
+        String email = authentication.getName();
+
+        LoyaltyResponse loyalty =
+                customerService.getMyLoyalty(email);
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "Thông tin loyalty của bạn",
+                        loyalty
+                )
+        );
+    }
+
+    /** Get loyalty info của customer */
     @GetMapping("/{id}/loyalty")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_STAFF')")
-    public ResponseEntity<ApiResponse<LoyaltyResponse>> getLoyalty(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<LoyaltyResponse>> getLoyalty(
+            @PathVariable Long id) {
+
         return ResponseEntity.ok(
-                ApiResponse.success("Thông tin loyalty", customerService.getLoyalty(id)));
+                ApiResponse.success(
+                        "Thông tin loyalty",
+                        customerService.getLoyalty(id)
+                )
+        );
     }
 
-    // ════════════════════════════════════════════════════════════════
-    //  SEGMENT
-    // ════════════════════════════════════════════════════════════════
+    // =========================================================
+    // SEGMENT
+    // =========================================================
 
-    /**
-     * GET /api/customers/segments
-     * Danh sách tất cả segments (kèm số lượng customer)
-     */
+    /** Get danh sách segments */
     @GetMapping("/segments")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER')")
     public ResponseEntity<ApiResponse<Page<SegmentResponse>>> getAllSegments(
             @PageableDefault(size = 20) Pageable pageable) {
 
         return ResponseEntity.ok(
-                ApiResponse.success("Danh sách segments", customerService.getAllSegments(pageable)));
+                ApiResponse.success(
+                        "Danh sách segments",
+                        customerService.getAllSegments(pageable)
+                )
+        );
     }
 
-    /**
-     * POST /api/customers/segments
-     * Tạo segment mới
-     * Body: { name, description, type: "MANUAL" hoặc "AUTO", loyaltyTier: "GOLD" }
-     */
+    /** Create segment */
     @PostMapping("/segments")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER')")
     public ResponseEntity<ApiResponse<SegmentResponse>> createSegment(
             @Valid @RequestBody SegmentRequest request) {
 
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success("Tạo segment thành công", customerService.createSegment(request)));
+                .body(ApiResponse.success(
+                        "Tạo segment thành công",
+                        customerService.createSegment(request)
+                ));
     }
 
-    /**
-     * PUT /api/customers/segments/{segmentId}
-     * Cập nhật segment
-     */
+    /** Update segment */
     @PutMapping("/segments/{segmentId}")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER')")
     public ResponseEntity<ApiResponse<SegmentResponse>> updateSegment(
@@ -177,24 +268,27 @@ public class CustomerController {
             @Valid @RequestBody SegmentRequest request) {
 
         return ResponseEntity.ok(
-                ApiResponse.success("Cập nhật segment thành công", customerService.updateSegment(segmentId, request)));
+                ApiResponse.success(
+                        "Cập nhật segment thành công",
+                        customerService.updateSegment(segmentId, request)
+                )
+        );
     }
 
-    /**
-     * DELETE /api/customers/segments/{segmentId}
-     * Xóa segment
-     */
+    /** Delete segment */
     @DeleteMapping("/segments/{segmentId}")
     @PreAuthorize("hasAuthority('ROLE_ADMIN')")
-    public ResponseEntity<ApiResponse<Void>> deleteSegment(@PathVariable Long segmentId) {
+    public ResponseEntity<ApiResponse<Void>> deleteSegment(
+            @PathVariable Long segmentId) {
+
         customerService.deleteSegment(segmentId);
-        return ResponseEntity.ok(ApiResponse.success("Xóa segment thành công"));
+
+        return ResponseEntity.ok(
+                ApiResponse.success("Xóa segment thành công")
+        );
     }
 
-    /**
-     * GET /api/customers/segments/{segmentId}/customers
-     * Danh sách customer trong 1 segment
-     */
+    /** Get customers thuộc 1 segment */
     @GetMapping("/segments/{segmentId}/customers")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_STAFF')")
     public ResponseEntity<ApiResponse<Page<CustomerResponse>>> getCustomersBySegment(
@@ -202,15 +296,14 @@ public class CustomerController {
             @PageableDefault(size = 10) Pageable pageable) {
 
         return ResponseEntity.ok(
-                ApiResponse.success("Danh sách customer trong segment",
-                        customerService.getCustomersBySegment(segmentId, pageable)));
+                ApiResponse.success(
+                        "Danh sách customer trong segment",
+                        customerService.getCustomersBySegment(segmentId, pageable)
+                )
+        );
     }
 
-    /**
-     * POST /api/customers/segments/{segmentId}/assign
-     * Gán customer vào segment MANUAL
-     * Body: { customerIds: [1, 2, 3] }
-     */
+    /** Assign customers vào segment MANUAL */
     @PostMapping("/segments/{segmentId}/assign")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER')")
     public ResponseEntity<ApiResponse<Void>> assignCustomers(
@@ -218,14 +311,13 @@ public class CustomerController {
             @Valid @RequestBody AssignSegmentRequest request) {
 
         customerService.assignCustomersToSegment(segmentId, request);
-        return ResponseEntity.ok(ApiResponse.success("Gán customer vào segment thành công"));
+
+        return ResponseEntity.ok(
+                ApiResponse.success("Gán customer vào segment thành công")
+        );
     }
 
-    /**
-     * POST /api/customers/segments/{segmentId}/remove
-     * Gỡ customer khỏi segment MANUAL
-     * Body: { customerIds: [1, 2, 3] }
-     */
+    /** Remove customers khỏi segment MANUAL */
     @PostMapping("/segments/{segmentId}/remove")
     @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER')")
     public ResponseEntity<ApiResponse<Void>> removeCustomers(
@@ -233,6 +325,10 @@ public class CustomerController {
             @Valid @RequestBody AssignSegmentRequest request) {
 
         customerService.removeCustomersFromSegment(segmentId, request);
-        return ResponseEntity.ok(ApiResponse.success("Gỡ customer khỏi segment thành công"));
+
+        return ResponseEntity.ok(
+                ApiResponse.success("Gỡ customer khỏi segment thành công")
+        );
     }
+
 }

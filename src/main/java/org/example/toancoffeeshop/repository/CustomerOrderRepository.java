@@ -26,4 +26,6 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, Lo
 
     Optional<CustomerOrder> findByOrderCode(String orderCode);
     boolean existsByOrderCode(String orderCode);
+
+    Optional<CustomerOrder> findByIdAndCustomerId(Long id, Long customerId);
 }

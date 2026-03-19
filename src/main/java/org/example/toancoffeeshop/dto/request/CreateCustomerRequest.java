@@ -21,6 +21,8 @@ public class CreateCustomerRequest {
     private String phone;
 
     private String address;
-    private LocalDate dateOfBirth;
+//    private LocalDate dateOfBirth;
 //    private Gender gender;
+
+    private Long segmentId;
 }

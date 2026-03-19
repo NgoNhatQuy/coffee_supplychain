@@ -1,9 +1,6 @@
 package org.example.toancoffeeshop.service;
 
-import org.example.toancoffeeshop.dto.request.AssignSegmentRequest;
-import org.example.toancoffeeshop.dto.request.CreateCustomerRequest;
-import org.example.toancoffeeshop.dto.request.SegmentRequest;
-import org.example.toancoffeeshop.dto.request.UpdateCustomerRequest;
+import org.example.toancoffeeshop.dto.request.*;
 import org.example.toancoffeeshop.dto.response.CustomerResponse;
 import org.example.toancoffeeshop.dto.response.LoyaltyResponse;
 import org.example.toancoffeeshop.dto.response.OrderResponse;
@@ -21,13 +18,23 @@ public interface CustomerService {
     CustomerResponse updateCustomer(Long id, UpdateCustomerRequest request);
 
     // ── Search & Filter ──
-    Page<CustomerResponse> searchCustomers(String keyword, LoyaltyTier tier, Long segmentId, Pageable pageable);
+        Page<CustomerResponse> searchCustomers(
+            String keyword,
+            LoyaltyTier tier,
+            Long segmentId,
+            boolean withoutTier,
+            boolean withoutSegment,
+            Pageable pageable);
 
     // ── Order History ──
     Page<OrderResponse> getOrderHistory(Long customerId, OrderStatus status, Pageable pageable);
-
+    Page<OrderResponse> getMyOrderHistory(String email, OrderStatus status, Pageable pageable);
+    //  order detail
+    OrderResponse getOrderDetail(Long customerId, Long orderId);
     // ── Loyalty ──
     LoyaltyResponse getLoyalty(Long customerId);
+    LoyaltyResponse updateLoyaltyTier(Long customerId, LoyaltyTier tier);
+    LoyaltyResponse getMyLoyalty(String email);
 
     // ── Segment ──
     Page<SegmentResponse> getAllSegments(Pageable pageable);
@@ -37,4 +44,10 @@ public interface CustomerService {
     void assignCustomersToSegment(Long segmentId, AssignSegmentRequest request);
     void removeCustomersFromSegment(Long segmentId, AssignSegmentRequest request);
     Page<CustomerResponse> getCustomersBySegment(Long segmentId, Pageable pageable);
+
+    // ── Order Status ──
+    OrderResponse updateOrderStatus(Long orderId, UpdateOrderStatusRequest request);
+
+    // ── Customer Cancel Order ──
+    OrderResponse cancelMyOrder(Long orderId, String email);
 }

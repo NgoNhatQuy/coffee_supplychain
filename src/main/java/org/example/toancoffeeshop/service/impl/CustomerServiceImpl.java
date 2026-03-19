@@ -2,10 +2,7 @@ package org.example.toancoffeeshop.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.example.toancoffeeshop.dto.request.AssignSegmentRequest;
-import org.example.toancoffeeshop.dto.request.CreateCustomerRequest;
-import org.example.toancoffeeshop.dto.request.SegmentRequest;
-import org.example.toancoffeeshop.dto.request.UpdateCustomerRequest;
+import org.example.toancoffeeshop.dto.request.*;
 import org.example.toancoffeeshop.dto.response.CustomerResponse;
 import org.example.toancoffeeshop.dto.response.LoyaltyResponse;
 import org.example.toancoffeeshop.dto.response.OrderResponse;
@@ -26,6 +23,9 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -39,9 +39,13 @@ public class CustomerServiceImpl implements CustomerService {
     private final SegmentRepository segmentRepository;
     private final UserRepository userRepository;
 
-    // ════════════════════════════════════════════════════════════════
-    //  TẠO CUSTOMER
-    // ════════════════════════════════════════════════════════════════
+    // ========================================================================
+    // 1. CUSTOMER MANAGEMENT
+    // ========================================================================
+
+    /**
+     * Tạo khách hàng mới cùng tài khoản thẻ thành viên mặc định (BRONZE).
+     */
     @Override
     @Transactional
     public CustomerResponse createCustomer(CreateCustomerRequest request) {
@@ -57,7 +61,7 @@ public class CustomerServiceImpl implements CustomerService {
         // Tạo customer
         Customer customer = Customer.builder()
                 .fullName(request.getFullName())
-                .email(request.getEmail())
+                .email(request.getEmail().trim())
                 .phone(request.getPhone())
                 .address(request.getAddress())
 //                .dateOfBirth(request.getDateOfBirth())
@@ -79,9 +83,9 @@ public class CustomerServiceImpl implements CustomerService {
         return toCustomerResponse(saved, loyalty);
     }
 
-    // ════════════════════════════════════════════════════════════════
-    //  XEM PROFILE
-    // ════════════════════════════════════════════════════════════════
+    /**
+     * Lấy thông tin chi tiết hồ sơ khách hàng theo ID.
+     */
     @Override
     public CustomerResponse getCustomerById(Long id) {
         Customer customer = findCustomer(id);
@@ -89,9 +93,9 @@ public class CustomerServiceImpl implements CustomerService {
         return toCustomerResponse(customer, loyalty);
     }
 
-    // ════════════════════════════════════════════════════════════════
-    //  CẬP NHẬT PROFILE
-    // ════════════════════════════════════════════════════════════════
+    /**
+     * Cập nhật thông tin khách hàng và đồng bộ với bảng User (nếu có).
+     */
     @Override
     @Transactional
     public CustomerResponse updateCustomer(Long id, UpdateCustomerRequest request) {
@@ -115,7 +119,7 @@ public class CustomerServiceImpl implements CustomerService {
             }
         }
 
-        // 🌟 Cập nhật thông tin và ĐỒNG BỘ sang User (nếu có)
+        //Cập nhật thông tin và ĐỒNG BỘ sang User
         if (request.getFullName() != null) {
             customer.setFullName(request.getFullName());
             if (customer.getUser() != null) customer.getUser().setFullName(request.getFullName());
@@ -141,24 +145,34 @@ public class CustomerServiceImpl implements CustomerService {
         return toCustomerResponse(saved, loyalty);
     }
 
-    // ════════════════════════════════════════════════════════════════
-    //  SEARCH & FILTER
-    // ════════════════════════════════════════════════════════════════
+    /**
+     * Tìm kiếm và lọc danh sách khách hàng.
+     */
     @Override
     public Page<CustomerResponse> searchCustomers(
-            String keyword, LoyaltyTier tier, Long segmentId, Pageable pageable) {
+            String keyword,
+            LoyaltyTier tier,
+            Long segmentId,
+            boolean withoutTier,
+            boolean withoutSegment,
+            Pageable pageable) {
 
         return customerRepository
-                .searchCustomers(keyword, tier, segmentId, pageable)
+                .searchCustomers(keyword, tier, segmentId, withoutTier, withoutSegment, pageable)
                 .map(c -> {
                     LoyaltyAccount loyalty = loyaltyAccountRepository.findByCustomerId(c.getId()).orElse(null);
                     return toCustomerResponse(c, loyalty);
                 });
     }
 
-    // ════════════════════════════════════════════════════════════════
-    //  LỊCH SỬ ĐƠN HÀNG
-    // ════════════════════════════════════════════════════════════════
+
+    // ========================================================================
+    // 2. ORDER MANAGEMENT
+    // ========================================================================
+
+    /**
+     * Lấy lịch sử đơn hàng của một khách hàng cụ thể (thường dành cho Admin/Staff).
+     */
     @Override
     public Page<OrderResponse> getOrderHistory(Long customerId, OrderStatus status, Pageable pageable) {
         // Kiểm tra customer tồn tại
@@ -171,9 +185,97 @@ public class CustomerServiceImpl implements CustomerService {
         return orders.map(this::toOrderResponse);
     }
 
-    // ════════════════════════════════════════════════════════════════
-    //  LOYALTY TIER & POINTS
-    // ════════════════════════════════════════════════════════════════
+    /**
+     * Lấy lịch sử đơn hàng của chính khách hàng đang đăng nhập.
+     */
+    @Override
+    public Page<OrderResponse> getMyOrderHistory(String email, OrderStatus status, Pageable pageable) {
+
+        Customer customer = customerRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("Customer", "email", email));
+
+        Page<CustomerOrder> orders = (status != null)
+                ? orderRepository.findByCustomerIdAndStatusOrderByCreatedAtDesc(customer.getId(), status, pageable)
+                : orderRepository.findByCustomerIdOrderByCreatedAtDesc(customer.getId(), pageable);
+
+        return orders.map(this::toOrderResponse);
+    }
+
+    /**
+     * Lấy chi tiết một đơn hàng của khách hàng.
+     */
+    @Override
+    public OrderResponse getOrderDetail(Long customerId, Long orderId) {
+
+        CustomerOrder order = orderRepository
+                .findByIdAndCustomerId(orderId, customerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order", "id", orderId));
+
+        return toOrderResponse(order);
+    }
+
+    /**
+     * Khách hàng tự hủy đơn hàng (chỉ áp dụng khi đơn đang chờ xác nhận).
+     */
+    @Override
+    @Transactional
+    public OrderResponse cancelMyOrder(Long orderId, String email) {
+
+        CustomerOrder order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order", "id", orderId));
+
+        // Kiểm tra đơn có thuộc về customer đang đăng nhập không
+        if (!order.getCustomer().getEmail().equals(email)) {
+            throw new BadRequestException("Bạn không có quyền hủy đơn hàng này");
+        }
+
+        // Chỉ cho hủy khi đơn đang chờ xác nhận
+        if (order.getStatus() != OrderStatus.PENDING) {
+            throw new BadRequestException("Chỉ có thể hủy đơn khi đang chờ xác nhận");
+        }
+
+        order.setStatus(OrderStatus.CANCELLED);
+
+        CustomerOrder saved = orderRepository.save(order);
+
+        log.info("[CANCEL ORDER] orderId={}, customerEmail={}", orderId, email);
+
+        return toOrderResponse(saved);
+    }
+
+    /**
+     * Cập nhật trạng thái đơn hàng (dành cho Admin/Staff).
+     */
+    @Override
+    @Transactional
+    public OrderResponse updateOrderStatus(Long orderId, UpdateOrderStatusRequest request) {
+
+        CustomerOrder order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Order", "id", orderId));
+
+        // Không cho update nếu order đã hoàn thành hoặc đã hủy
+        if(order.getStatus() == OrderStatus.COMPLETED ||
+                order.getStatus() == OrderStatus.CANCELLED){
+            throw new BadRequestException("Đơn hàng đã hoàn thành hoặc bị hủy, không thể thay đổi trạng thái");
+        }
+
+        order.setStatus(request.getStatus());
+
+        CustomerOrder saved = orderRepository.save(order);
+
+        log.info("[UPDATE ORDER STATUS] orderId={}, status={}", orderId, request.getStatus());
+
+        return toOrderResponse(saved);
+    }
+
+
+    // ========================================================================
+    // 3. LOYALTY MANAGEMENT
+    // ========================================================================
+
+    /**
+     * Lấy thông tin điểm và hạng thành viên của khách hàng qua ID.
+     */
     @Override
     public LoyaltyResponse getLoyalty(Long customerId) {
         findCustomer(customerId);
@@ -184,14 +286,55 @@ public class CustomerServiceImpl implements CustomerService {
         return toLoyaltyResponse(loyalty);
     }
 
-    // ════════════════════════════════════════════════════════════════
-    //  SEGMENT
-    // ════════════════════════════════════════════════════════════════
+    /**
+     * Lấy thông tin điểm và hạng thành viên của chính khách hàng đang đăng nhập.
+     */
+    @Override
+    public LoyaltyResponse getMyLoyalty(String email) {
+
+        Customer customer = customerRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("Customer", "email", email));
+
+        LoyaltyAccount loyalty = loyaltyAccountRepository.findByCustomerId(customer.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("LoyaltyAccount", "customerId", customer.getId()));
+
+        return toLoyaltyResponse(loyalty);
+    }
+
+    /**
+     * Cập nhật hạng thành viên cho khách hàng.
+     */
+    @Override
+    @Transactional
+    public LoyaltyResponse updateLoyaltyTier(Long customerId, LoyaltyTier tier) {
+        Customer customer = findCustomer(customerId);
+
+        LoyaltyAccount loyalty = loyaltyAccountRepository.findByCustomerId(customerId)
+                .orElseGet(() -> loyaltyAccountRepository.save(
+                        LoyaltyAccount.builder().customer(customer).build()));
+
+        loyalty.setTier(tier);
+        LoyaltyAccount saved = loyaltyAccountRepository.save(loyalty);
+        log.info("[UPDATE LOYALTY] customerId={}, tier={}", customerId, tier);
+        return toLoyaltyResponse(saved);
+    }
+
+
+    // ========================================================================
+    // 4. SEGMENT MANAGEMENT
+    // ========================================================================
+
+    /**
+     * Lấy danh sách tất cả các phân khúc khách hàng (Segments).
+     */
     @Override
     public Page<SegmentResponse> getAllSegments(Pageable pageable) {
         return segmentRepository.findAll(pageable).map(this::toSegmentResponse);
     }
 
+    /**
+     * Tạo mới một phân khúc khách hàng.
+     */
     @Override
     @Transactional
     public SegmentResponse createSegment(SegmentRequest request) {
@@ -200,6 +343,10 @@ public class CustomerServiceImpl implements CustomerService {
         }
         if (request.getType() == SegmentType.AUTO && request.getLoyaltyTier() == null) {
             throw new BadRequestException("Segment AUTO phải chọn Loyalty Tier");
+        }
+        if (request.getType() == SegmentType.AUTO &&
+                segmentRepository.existsByLoyaltyTier(request.getLoyaltyTier())) {
+            throw new BadRequestException("Tier này đã có AUTO segment");
         }
 
         Segment segment = Segment.builder()
@@ -212,6 +359,9 @@ public class CustomerServiceImpl implements CustomerService {
         return toSegmentResponse(segmentRepository.save(segment));
     }
 
+    /**
+     * Cập nhật thông tin của một phân khúc khách hàng.
+     */
     @Override
     @Transactional
     public SegmentResponse updateSegment(Long id, SegmentRequest request) {
@@ -219,6 +369,9 @@ public class CustomerServiceImpl implements CustomerService {
 
         if (!segment.getName().equals(request.getName()) && segmentRepository.existsByName(request.getName())) {
             throw new BadRequestException("Tên segment đã tồn tại: " + request.getName());
+        }
+        if (request.getType() == SegmentType.AUTO && request.getLoyaltyTier() == null) {
+            throw new BadRequestException("Segment AUTO phải chọn Loyalty Tier");
         }
 
         segment.setName(request.getName());
@@ -229,13 +382,28 @@ public class CustomerServiceImpl implements CustomerService {
         return toSegmentResponse(segmentRepository.save(segment));
     }
 
+    /**
+     * Xóa một phân khúc khách hàng.
+     */
     @Override
     @Transactional
     public void deleteSegment(Long id) {
-        Segment segment = findSegment(id);
+
+        Segment segment = segmentRepository.findById(id)
+                .orElseThrow(() -> new BadRequestException("Segment không tồn tại"));
+
+        if (segment.getType() == SegmentType.AUTO) {
+            throw new BadRequestException("Không thể xóa AUTO segment");
+        } if (segment.getCustomers() != null && !segment.getCustomers().isEmpty()) {
+            throw new BadRequestException("Segment đang có customer, không thể xóa");
+        }
+
         segmentRepository.delete(segment);
     }
 
+    /**
+     * Thêm danh sách khách hàng vào một phân khúc thủ công (MANUAL).
+     */
     @Override
     @Transactional
     public void assignCustomersToSegment(Long segmentId, AssignSegmentRequest request) {
@@ -246,13 +414,19 @@ public class CustomerServiceImpl implements CustomerService {
 
         for (Long customerId : request.getCustomerIds()) {
             Customer customer = findCustomer(customerId);
-            customer.getSegments().add(segment);
+
+            if (!customer.getSegments().contains(segment)) {
+                customer.getSegments().add(segment);
+            }
             customerRepository.save(customer);
         }
 
         log.info("[ASSIGN SEGMENT] segmentId={}, customers={}", segmentId, request.getCustomerIds());
     }
 
+    /**
+     * Loại bỏ danh sách khách hàng khỏi một phân khúc.
+     */
     @Override
     @Transactional
     public void removeCustomersFromSegment(Long segmentId, AssignSegmentRequest request) {
@@ -260,53 +434,112 @@ public class CustomerServiceImpl implements CustomerService {
 
         for (Long customerId : request.getCustomerIds()) {
             Customer customer = findCustomer(customerId);
-            customer.getSegments().remove(segment);
+            if (customer.getSegments().contains(segment)) {
+                customer.getSegments().remove(segment);
+            }
             customerRepository.save(customer);
         }
     }
 
+    /**
+     * Lấy danh sách khách hàng thuộc một phân khúc cụ thể.
+     */
     @Override
     public Page<CustomerResponse> getCustomersBySegment(Long segmentId, Pageable pageable) {
-        findSegment(segmentId);
-        return segmentRepository.findCustomersBySegmentId(segmentId, pageable)
-                .map(c -> {
-                    LoyaltyAccount loyalty = loyaltyAccountRepository.findByCustomerId(c.getId()).orElse(null);
-                    return toCustomerResponse(c, loyalty);
-                });
+
+        Segment segment = findSegment(segmentId);
+
+        Page<Customer> customers;
+
+        // AUTO segment -> lấy theo loyalty tier
+        if (segment.getType() == SegmentType.AUTO && segment.getLoyaltyTier() != null) {
+
+            customers = customerRepository.findByLoyaltyTier(segment.getLoyaltyTier(), pageable);
+        }
+        // MANUAL segment -> lấy theo bảng segment
+        else {
+            customers = segmentRepository.findCustomersBySegmentId(segmentId, pageable);
+
+        }
+
+        return customers.map(c -> {
+            LoyaltyAccount loyalty = loyaltyAccountRepository
+                    .findByCustomerId(c.getId())
+                    .orElse(null);
+
+            return toCustomerResponse(c, loyalty);
+        });
     }
 
-    // ════════════════════════════════════════════════════════════════
-    //  PRIVATE HELPERS
-    // ════════════════════════════════════════════════════════════════
 
+    // ========================================================================
+    // 5. PRIVATE HELPERS
+    // ========================================================================
+
+    /**
+     * Tìm khách hàng qua ID, throw exception nếu không tồn tại.
+     */
     private Customer findCustomer(Long id) {
         return customerRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer", "id", id));
     }
 
+    /**
+     * Tìm phân khúc qua ID, throw exception nếu không tồn tại.
+     */
     private Segment findSegment(Long id) {
         return segmentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Segment", "id", id));
     }
 
-    private CustomerResponse toCustomerResponse(Customer c, LoyaltyAccount loyalty) {
+    /**
+     * Map từ entity Customer sang CustomerResponse.
+     */
+    private CustomerResponse toCustomerResponse(Customer customer, LoyaltyAccount loyalty) {
+
+        Set<String> segmentNames = new HashSet<>();
+
+        // MANUAL segments
+        if (customer.getSegments() != null) {
+            customer.getSegments().forEach(s -> segmentNames.add(s.getName()));
+        }
+
+        // AUTO segments
+        if (loyalty != null) {
+            List<Segment> autoSegments =
+                    segmentRepository.findByLoyaltyTier(loyalty.getTier());
+
+            autoSegments.forEach(s -> segmentNames.add(s.getName()));
+        }
+
+        // loyalty response
+        LoyaltyResponse loyaltyResponse = null;
+
+        if (loyalty != null) {
+            loyaltyResponse = LoyaltyResponse.builder()
+                    .points(loyalty.getPoints())
+                    .tier(loyalty.getTier())
+                    .tierDisplayName(loyalty.getTier().name())
+                    .build();
+        }
+
         return CustomerResponse.builder()
-                .id(c.getId())
-                .fullName(c.getFullName())
-                .email(c.getEmail())
-                .phone(c.getPhone())
-                .address(c.getAddress())
-//                .dateOfBirth(c.getDateOfBirth())
-//                .gender(c.getGender())
-                .isActive(c.getIsActive())
-                .loyalty(loyalty != null ? toLoyaltyResponse(loyalty) : null)
-                .segments(c.getSegments() == null ? null :
-                        c.getSegments().stream().map(Segment::getName).collect(Collectors.toSet()))
-                .createdAt(c.getCreatedAt())
-                .updatedAt(c.getUpdatedAt())
+                .id(customer.getId())
+                .fullName(customer.getFullName())
+                .email(customer.getEmail())
+                .phone(customer.getPhone())
+                .address(customer.getAddress())
+                .isActive(customer.getIsActive())
+                .loyalty(loyaltyResponse)
+                .segments(segmentNames)
+                .createdAt(customer.getCreatedAt())
+                .updatedAt(customer.getUpdatedAt())
                 .build();
     }
 
+    /**
+     * Map từ entity LoyaltyAccount sang LoyaltyResponse.
+     */
     private LoyaltyResponse toLoyaltyResponse(LoyaltyAccount la) {
         LoyaltyTier tier = la.getTier();
         LoyaltyTier[] tiers = LoyaltyTier.values();
@@ -325,14 +558,43 @@ public class CustomerServiceImpl implements CustomerService {
                 .build();
     }
 
+    /**
+     * Map từ entity CustomerOrder sang OrderResponse.
+     */
     private OrderResponse toOrderResponse(CustomerOrder o) {
+
+        Customer c = o.getCustomer();
+
         return OrderResponse.builder()
                 .id(o.getId())
                 .orderCode(o.getOrderCode())
+
+                // CUSTOMER
+                .customerId(c != null ? c.getId() : null)
+                .customerName(c != null ? c.getFullName() : null)
+                .customerEmail(c != null ? c.getEmail() : null)
+                .customerPhone(c != null ? c.getPhone() : null)
+                .customerAddress(c != null ? c.getAddress() : null)
+
+                // LOYALTY
+                .loyaltyTier(
+                        c != null && c.getLoyaltyAccount() != null
+                                ? c.getLoyaltyAccount().getTier()
+                                : null
+                )
+
+                // SEGMENT (lấy segment đầu tiên nếu có)
+                .segmentName(
+                        c != null && !c.getSegments().isEmpty()
+                                ? c.getSegments().iterator().next().getName()
+                                : null
+                )
+
                 .status(o.getStatus())
                 .totalAmount(o.getTotalAmount())
                 .note(o.getNote())
                 .createdAt(o.getCreatedAt())
+
                 .items(o.getItems().stream().map(item ->
                         OrderResponse.OrderItemResponse.builder()
                                 .productName(item.getProductName())
@@ -340,10 +602,14 @@ public class CustomerServiceImpl implements CustomerService {
                                 .unitPrice(item.getUnitPrice())
                                 .subTotal(item.getSubTotal())
                                 .build()
-                ).collect(Collectors.toList()))
+                ).toList())
+
                 .build();
     }
 
+    /**
+     * Map từ entity Segment sang SegmentResponse.
+     */
     private SegmentResponse toSegmentResponse(Segment s) {
         long count = (s.getType() == SegmentType.AUTO && s.getLoyaltyTier() != null)
                 ? customerRepository.countByTier(s.getLoyaltyTier())

@@ -4,10 +4,10 @@ import lombok.Getter;
 
 @Getter
 public enum LoyaltyTier {
-    BRONZE  ("Đồng",   0,      999,    0.0),
-    SILVER  ("Bạc",    1000,   4999,   5.0),
-    GOLD    ("Vàng",   5000,   9999,   10.0),
-    PLATINUM("Bạch kim",10000, Integer.MAX_VALUE, 15.0);
+    BRONZE  ("BRONZE",   0,      999,    5.0),
+    SILVER  ("SILVER",    1000,   4999,   10.0),
+    GOLD    ("GOLD",   5000,   9999,   15.0),
+    PLATINUM("PLATINUM",10000, Integer.MAX_VALUE, 20.0);
 
     private final String displayName;
     private final int minPoints;

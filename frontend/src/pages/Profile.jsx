@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { getMe, updateAccount, changePassword } from '../services/userApi'
 import { getAuth, saveAuth } from '../services/authStorage'
+import LoyaltyInfo from '../components/LoyaltyInfo'
 
 function Profile() {
   const [profile, setProfile] = useState({ fullName: '', email: '', phone: '', address: '' })
@@ -97,6 +98,9 @@ function Profile() {
 
   return (
     <div style={{ maxWidth: 720 }}>
+      {/* ── Loyalty Info ── */}
+      <LoyaltyInfo />
+
       {/* ── Profile Info ── */}
       <div className="cf-card" style={{ marginBottom: '1.5rem' }}>
         <div className="cf-card-header">

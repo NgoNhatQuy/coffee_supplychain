@@ -1,0 +1,6 @@
+.hero-banner {
+  background: linear-gradient(180deg, #f7f2eb 0%, #fff 100%);
+  padding: 2rem 0;
+}
+.hero-content { text-align: center; padding: 2rem; }
+.hero-icon { color: #6b3f1a; }
