@@ -2,6 +2,7 @@ import { Container, Nav, Navbar, NavDropdown } from 'react-bootstrap'
 import { Link, useNavigate } from 'react-router-dom'
 import { logoutRequest } from '../services/authApi'
 import { clearAuth, getAuth, getRefreshToken } from '../services/authStorage'
+import { LuShoppingCart } from 'react-icons/lu'
 import './Header.css'
 
 function Header() {
@@ -50,6 +51,14 @@ function Header() {
 
             {/* Right menu */}
             <Nav className="align-items-center">
+
+              {/* Shopping Cart Button */}
+              {auth && (
+                  <Nav.Link as={Link} to="/cart" className="cart-icon-link">
+                    <LuShoppingCart size={20} />
+                    <span className="cart-text">Giỏ hàng</span>
+                  </Nav.Link>
+              )}
 
               {/* Admin Button */}
               {isAdmin && (

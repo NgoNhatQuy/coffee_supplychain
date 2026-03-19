@@ -197,23 +197,8 @@ public class CustomerController {
     // LOYALTY
     // =========================================================
 
-    /** Get loyalty info của customer */
-    @GetMapping("/{id}/loyalty")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_STAFF')")
-    public ResponseEntity<ApiResponse<LoyaltyResponse>> getLoyalty(
-            @PathVariable Long id) {
-
-        return ResponseEntity.ok(
-                ApiResponse.success(
-                        "Thông tin loyalty",
-                        customerService.getLoyalty(id)
-                )
-        );
-    }
-
     /** Customer tự xem loyalty của mình */
     @GetMapping("/me/loyalty")
-    @PreAuthorize("hasAnyAuthority('ROLE_CUSTOMER','ROLE_USER')")
     public ResponseEntity<ApiResponse<LoyaltyResponse>> getMyLoyalty(
             Authentication authentication) {
 
@@ -226,6 +211,20 @@ public class CustomerController {
                 ApiResponse.success(
                         "Thông tin loyalty của bạn",
                         loyalty
+                )
+        );
+    }
+
+    /** Get loyalty info của customer */
+    @GetMapping("/{id}/loyalty")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_STAFF')")
+    public ResponseEntity<ApiResponse<LoyaltyResponse>> getLoyalty(
+            @PathVariable Long id) {
+
+        return ResponseEntity.ok(
+                ApiResponse.success(
+                        "Thông tin loyalty",
+                        customerService.getLoyalty(id)
                 )
         );
     }

@@ -76,3 +76,34 @@
 .navbar .dropdown-toggle:hover{
   color: #c78a55 !important;
 }
+
+/* Shopping Cart Icon */
+
+.cart-icon-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px !important;
+  margin-right: 15px;
+  border: 2px solid #8b7355;
+  border-radius: 20px;
+  color: #8b7355 !important;
+  font-weight: 600;
+  font-size: 14px;
+  transition: all 0.25s ease;
+}
+
+.cart-icon-link:hover {
+  background-color: #8b7355;
+  color: white !important;
+}
+
+.cart-text {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .cart-text {
+    display: inline;
+  }
+}

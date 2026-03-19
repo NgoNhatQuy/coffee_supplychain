@@ -73,6 +73,11 @@ export const getCustomerLoyalty = async (customerId) => {
   return data.data
 }
 
+export const getMyLoyalty = async () => {
+  const { data } = await api.get('/api/customers/me/loyalty')
+  return data.data
+}
+
 export const updateCustomerLoyalty = async (customerId, tier) => {
   const { data } = await api.put(`/api/customers/${customerId}/loyalty`, { tier })
   return data.data

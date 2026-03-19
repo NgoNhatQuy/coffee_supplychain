@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router-dom'
 import Login from '../pages/Login'
 import Home from '../pages/Home'
 import UserHome from '../pages/UserHome'
+import Cart from '../pages/Cart'
 import Profile from '../pages/Profile'
 import UserManagement from '../pages/admin/UserManagement'
 import RoleManagement from '../pages/admin/RoleManagement'
@@ -98,6 +99,14 @@ function AppRouter() {
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/" element={<UserHome />} />
         <Route path="/user-home" element={<UserHome />} />
+        <Route
+          path="/cart"
+          element={
+            <ProtectedRoute>
+              <Cart />
+            </ProtectedRoute>
+          }
+        />
       </Route>
 
     </Routes>

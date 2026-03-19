@@ -36,6 +36,14 @@ public class OrderResponse {
     private String note;
     private LocalDateTime createdAt;
 
+    // Loyalty points info
+    private Integer pointsEarned;
+    private Integer totalPoints;
+    private String tierDisplayName;
+    private Double tierDiscount;
+    private Integer pointsToNextTier;
+    private String nextTierName;
+
     private List<OrderItemResponse> items;
 
     @Data

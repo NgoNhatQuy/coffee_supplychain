@@ -1,12 +1,41 @@
 import "./UserHome.css";
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import ProductShowcase from "../components/ProductShowcase";
+import cartApi from "../services/cartApi";
+import { getAuth } from "../services/authStorage";
 
 function UserHome() {
+  const navigate = useNavigate();
   const fullText =
     "  Rất hân hạnh khi được chào đón bạn đến với Web của bọn mình ☕";
 
   const [text, setText] = useState("");
   const [isHover, setIsHover] = useState(false);
+  const [addingToCart, setAddingToCart] = useState(false);
+
+  const handleAddToCart = async (product) => {
+    const auth = getAuth();
+    
+    // Check if user is logged in
+    if (!auth) {
+      alert("Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng");
+      navigate("/login");
+      return;
+    }
+
+    try {
+      setAddingToCart(true);
+      await cartApi.addToCart(product.id, 1);
+      alert(`Đã thêm "${product.name}" vào giỏ hàng!`);
+    } catch (error) {
+      console.error('Error adding to cart:', error);
+      const errorMsg = error.message || 'Lỗi khi thêm vào giỏ hàng';
+      alert(errorMsg);
+    } finally {
+      setAddingToCart(false);
+    }
+  }
 
   useEffect(() => {
     if (!isHover) return;
@@ -63,6 +92,11 @@ function UserHome() {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Products Section */}
+      <div className="products-showcase-section">
+        <ProductShowcase onAddToCart={handleAddToCart} />
       </div>
     </main>
   );
