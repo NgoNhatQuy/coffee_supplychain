@@ -34,13 +34,6 @@ build/
 
 application-local.yml
 application-local.properties
-/frontend/public/bean.png
-/frontend/src/components/Footer.css
-/frontend/src/components/Header.css
-/frontend/src/components/UserLayout.css
-/frontend/src/components/UserLayout.jsx
-/frontend/src/pages/UserHome.css
-/frontend/src/pages/UserHome.jsx
 /node_modules/.bin/loose-envify
 /node_modules/.bin/loose-envify.cmd
 /node_modules/.bin/loose-envify.ps1
