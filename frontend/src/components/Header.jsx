@@ -11,6 +11,7 @@ function Header() {
   const roles = auth?.user?.roles || []
 
   const isAdmin = roles.includes('ROLE_ADMIN')
+  const isManager = roles.includes('ROLE_MANAGER')
 
   const isBackOffice = roles.some((role) =>
       ['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF'].includes(role)
@@ -59,6 +60,17 @@ function Header() {
                       className="admin-btn"
                   >
                     Admin
+                  </Nav.Link>
+              )}
+
+              {/* Manager Button */}
+              {isManager && !isAdmin && (
+                  <Nav.Link
+                      as={Link}
+                      to="/admin/home"
+                      className="admin-btn"
+                  >
+                    Manager
                   </Nav.Link>
               )}
 

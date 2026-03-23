@@ -48,11 +48,11 @@ export const registerRequest = async ({ email, password, confirmPassword, fullNa
 }
 
 export const logoutRequest = async (refreshToken) => {
-  try {
-    await api.post(`/api/auth/logout?refreshToken=${encodeURIComponent(refreshToken)}`)
-  } catch {
-    // silent fail — still clear local auth
-  }
+    try {
+        if (!refreshToken) return
+        await api.post('/api/auth/logout', { refreshToken })
+    } catch {
+    }
 }
 
 export const forgotPasswordRequest = async (email) => {

@@ -13,6 +13,7 @@ function AdminLayout({ children, title }) {
   const user = auth?.user || {}
   const roles = user.roles || []
   const isAdmin = roles.includes('ROLE_ADMIN')
+  const isAdminOrManager = roles.some((role) => ['ROLE_ADMIN', 'ROLE_MANAGER'].includes(role))
   const isBackOffice = roles.some((role) => ['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF'].includes(role))
   const isCustomer = roles.some((role) => ['ROLE_CUSTOMER', 'ROLE_USER'].includes(role))
   const initials = (user.fullName || user.email || '?').charAt(0).toUpperCase()
@@ -85,17 +86,19 @@ function AdminLayout({ children, title }) {
             </>
           )}
 
-          {isAdmin && (
+          {isAdminOrManager && (
             <>
               <div className="sidebar-section-title">Quản trị</div>
               <Link to="/admin/users" className={`sidebar-link ${isActive('/admin/users')}`} onClick={closeSidebar}>
                 <span className="sidebar-link-icon"><LuUsers size={18} /></span>
                 Quản lý User
               </Link>
-              <Link to="/admin/roles" className={`sidebar-link ${isActive('/admin/roles')}`} onClick={closeSidebar}>
-                <span className="sidebar-link-icon"><LuShieldCheck size={18} /></span>
-                Vai trò & Phân quyền
-              </Link>
+              {isAdmin && (
+                <Link to="/admin/roles" className={`sidebar-link ${isActive('/admin/roles')}`} onClick={closeSidebar}>
+                  <span className="sidebar-link-icon"><LuShieldCheck size={18} /></span>
+                  Vai trò & Phân quyền
+                </Link>
+              )}
             </>
           )}
 
