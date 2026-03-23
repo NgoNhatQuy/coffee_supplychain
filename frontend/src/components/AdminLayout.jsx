@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { getAuth, clearAuth, getRefreshToken } from '../services/authStorage'
 import { logoutRequest } from '../services/authApi'
-import { LuLayoutDashboard, LuUsers, LuShieldCheck, LuSettings, LuLogOut, LuBell, LuMenu, LuCoffee, LuClipboardList, LuMedal } from 'react-icons/lu'
+import { LuLayoutDashboard, LuUsers, LuShieldCheck, LuSettings, LuLogOut, LuBell, LuMenu, LuCoffee, LuClipboardList, LuMedal, LuBox } from 'react-icons/lu'
 
 function AdminLayout({ children, title }) {
   const location = useLocation()
@@ -38,6 +38,17 @@ function AdminLayout({ children, title }) {
 
       {/* ── Sidebar ── */}
       <aside className={`admin-sidebar ${sidebarOpen ? 'open' : ''}`}>
+         {isBackOffice && (
+        <a href='/login' style={{ textDecoration: 'none' }}>
+        <div className="sidebar-brand">
+
+          <div className="sidebar-brand-icon"><LuCoffee size={18} /></div>
+          <span className="sidebar-brand-text">CoffeeFC</span>
+         
+        </div>
+        </a>
+         )} 
+         {!isBackOffice && (
         <a href='/' style={{ textDecoration: 'none' }}>
         <div className="sidebar-brand">
 
@@ -46,6 +57,7 @@ function AdminLayout({ children, title }) {
          
         </div>
         </a>
+         )} 
         <div className="sidebar-profile">
           <div className="sidebar-avatar">{initials}</div>
           <div className="sidebar-profile-info">
@@ -82,6 +94,28 @@ function AdminLayout({ children, title }) {
               >
                 <span className="sidebar-link-icon"><LuUsers size={18} /></span>
                 Quản lý khách hàng
+              </Link>
+            </>
+          )}
+
+          {isBackOffice && (
+            <>
+              <div className="sidebar-section-title">Hàng hóa</div>
+              <Link
+                to="/admin/categories"
+                className={`sidebar-link ${isActive('/admin/categories')}`}
+                onClick={closeSidebar}
+              >
+                <span className="sidebar-link-icon"><LuBox size={18} /></span>
+                Quản lý danh mục
+              </Link>
+              <Link
+                to="/admin/products"
+                className={`sidebar-link ${isActive('/admin/products')}`}
+                onClick={closeSidebar}
+              >
+                <span className="sidebar-link-icon"><LuBox size={18} /></span>
+                Quản lý sản phẩm
               </Link>
             </>
           )}

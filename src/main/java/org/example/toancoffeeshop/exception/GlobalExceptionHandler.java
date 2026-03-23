@@ -57,8 +57,7 @@ public class GlobalExceptionHandler {
             errors.put(field, error.getDefaultMessage());
         });
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
-                .body(ApiResponse.<Map<String, String>>builder()
-                        .success(false).message("Dữ liệu không hợp lệ").data(errors).build());
+                .body(new ApiResponse<>(false, "Dữ liệu không hợp lệ", errors));
     }
 
     @ExceptionHandler(Exception.class)

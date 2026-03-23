@@ -62,17 +62,7 @@ function Header() {
                     Admin
                   </Nav.Link>
               )}
-
-              {/* Manager Button */}
-              {isManager && !isAdmin && (
-                  <Nav.Link
-                      as={Link}
-                      to="/admin/home"
-                      className="admin-btn"
-                  >
-                    Manager
-                  </Nav.Link>
-              )}
+        
 
               {auth ? (
                   <NavDropdown

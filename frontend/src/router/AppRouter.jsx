@@ -9,6 +9,10 @@ import ResetPassword from '../pages/ResetPassword'
 import VerifyEmail from '../pages/VerifyEmail'
 import CustomerOrderHistory from '../pages/CustomerOrderHistory'
 import MyLoyalty from '../pages/MyLoyalty'
+import CategoryList from '../pages/CategoryList'
+import ProductList from '../pages/ProductList'
+import ProductForm from '../pages/ProductForm'
+import ProductDetail from '../pages/ProductDetail'
 import ProtectedRoute from '../components/ProtectedRoute'
 import AdminRoute from '../components/AdminRoute'
 import AdminLayout from '../components/AdminLayout'
@@ -22,7 +26,7 @@ function AppRouter() {
       <Route
         path="/admin/home"
         element={
-          <AdminRoute>
+          <AdminRoute allowedRoles={['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF']}>
             <AdminLayout title="Dashboard">
               <Home />
             </AdminLayout>
@@ -101,6 +105,56 @@ function AppRouter() {
           <AdminRoute allowedRoles={['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF']}>
             <AdminLayout title="Quản lý khách hàng">
               <CustomerServiceManagement />
+            </AdminLayout>
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/categories"
+        element={
+          <AdminRoute allowedRoles={['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF']}>
+            <AdminLayout title="Quản lý danh mục">
+              <CategoryList />
+            </AdminLayout>
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/products"
+        element={
+          <AdminRoute allowedRoles={['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF']}>
+            <AdminLayout title="Quản lý sản phẩm">
+              <ProductList />
+            </AdminLayout>
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/products/create"
+        element={
+          <AdminRoute allowedRoles={['ROLE_ADMIN', 'ROLE_MANAGER']}>
+            <AdminLayout title="Tạo sản phẩm mới">
+              <ProductForm />
+            </AdminLayout>
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/products/:id/edit"
+        element={
+          <AdminRoute allowedRoles={['ROLE_ADMIN', 'ROLE_MANAGER']}>
+            <AdminLayout title="Sửa sản phẩm">
+              <ProductForm />
+            </AdminLayout>
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/products/:id"
+        element={
+          <AdminRoute allowedRoles={['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF']}>
+            <AdminLayout title="Chi tiết sản phẩm">
+              <ProductDetail />
             </AdminLayout>
           </AdminRoute>
         }

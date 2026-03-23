@@ -42,3 +42,6 @@ app:
     refresh-token-expiration: 604800000
 
   frontend-url: http://localhost:5173
+
+upload:
+  dir: uploads/products
