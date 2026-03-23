@@ -16,6 +16,15 @@ function Header() {
       ['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF'].includes(role)
   )
 
+  const resolveAvatarUrl = (url) => {
+    if (!url) return ''
+    if (url.startsWith('http://') || url.startsWith('https://')) return url
+    return url
+  }
+
+  const displayName = auth?.user?.fullName || auth?.user?.email || 'Tai khoan'
+  const avatarInitial = displayName.trim().charAt(0).toUpperCase()
+
   const handleLogout = async () => {
     const refreshToken = getRefreshToken()
 
@@ -64,7 +73,20 @@ function Header() {
 
               {auth ? (
                   <NavDropdown
-                      title={auth.user?.fullName || auth.user?.email || 'Tài khoản'}
+                      title={(
+                        <span className="user-dropdown-title">
+                          <span className="user-name">{displayName}</span>
+                          {auth.user?.avatarUrl ? (
+                            <img
+                              src={resolveAvatarUrl(auth.user.avatarUrl)}
+                              alt="Avatar"
+                              className="user-avatar"
+                            />
+                          ) : (
+                            <span className="user-avatar user-avatar-fallback">{avatarInitial}</span>
+                          )}
+                        </span>
+                      )}
                       align="end"
                   >
                     <NavDropdown.Item as={Link} to="/profile">

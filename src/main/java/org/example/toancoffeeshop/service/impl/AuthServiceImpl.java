@@ -33,6 +33,7 @@ import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.nio.charset.StandardCharsets;
@@ -639,20 +640,27 @@ public class AuthServiceImpl implements AuthService {
             }
 
             try {
-                String fileName = System.currentTimeMillis() + "_" + avatarFile.getOriginalFilename();
+                String originalFilename = avatarFile.getOriginalFilename();
+                String safeOriginalFilename = (originalFilename == null || originalFilename.isBlank())
+                        ? "avatar.jpg"
+                        : Paths.get(originalFilename)
+                                .getFileName()
+                                .toString()
+                                .replaceAll("[^a-zA-Z0-9._-]", "_");
 
-                Path uploadPath = Paths.get("uploads/");
-                if (!Files.exists(uploadPath)) {
-                    Files.createDirectories(uploadPath);
-                }
+                String fileName = System.currentTimeMillis() + "_" + UUID.randomUUID() + "_" + safeOriginalFilename;
 
-                Path filePath = uploadPath.resolve(fileName);
-                Files.write(filePath, avatarFile.getBytes());
+                Path uploadPath = Paths.get("uploads").toAbsolutePath().normalize();
+                Files.createDirectories(uploadPath);
+
+                Path filePath = uploadPath.resolve(fileName).normalize();
+                Files.copy(avatarFile.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
 
                 user.setAvatarUrl("/uploads/" + fileName);
 
-            } catch (IOException e) {
-                throw new RuntimeException("Upload ảnh thất bại");
+            } catch (Exception e) {
+                log.error("Upload avatar failed for user {}: {}", email, e.getMessage(), e);
+                throw new BadRequestException("Không thể lưu ảnh đại diện. Vui lòng thử lại.");
             }
         }
 

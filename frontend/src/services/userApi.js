@@ -37,8 +37,15 @@ export const unlockUser = async (userId) => {
   return data.data
 }
 
-export const updateAccount = async ({ fullName, phone, address }) => {
-  const { data } = await api.put('/api/auth/update-account', { fullName, phone, address })
+export const updateAccount = async ({ fullName, phone, address, avatarFile }) => {
+  const formData = new FormData()
+
+  if (fullName !== undefined) formData.append('fullName', fullName)
+  if (phone !== undefined) formData.append('phone', phone)
+  if (address !== undefined) formData.append('address', address)
+  if (avatarFile) formData.append('avatarFile', avatarFile)
+
+  const { data } = await api.put('/api/auth/update-account', formData)
   return data.data
 }
 
