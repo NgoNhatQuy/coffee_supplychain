@@ -96,10 +96,10 @@ function AdminLayout({ children, title }) {
                 <span className="sidebar-link-icon"><LuShieldCheck size={18} /></span>
                 Vai trò & Phân quyền
               </Link>
-              <div className="sidebar-section-title">Engagement Service</div>
+              <div className="sidebar-section-title">Dịch vụ tương tác</div>
               <Link to="/admin/promotions" className={`sidebar-link ${isActive('/admin/promotions')}`} onClick={closeSidebar}>
                 <span className="sidebar-link-icon"><LuBell size={18} /></span>
-                Promotions & Coupons
+                Ưu Đãi & Quà Tặng
               </Link>
             </>
           )}

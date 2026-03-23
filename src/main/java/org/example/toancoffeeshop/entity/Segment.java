@@ -1,5 +1,6 @@
 package org.example.toancoffeeshop.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 import org.example.toancoffeeshop.enums.LoyaltyTier;
@@ -41,6 +42,7 @@ public class Segment {
 
     @ManyToMany(mappedBy = "segments", fetch = FetchType.LAZY)
     @Builder.Default
+    @JsonIgnore
     private Set<Customer> customers = new HashSet<>();
 
     @CreatedDate
