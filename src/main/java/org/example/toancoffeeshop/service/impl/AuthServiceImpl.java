@@ -748,13 +748,19 @@ public class AuthServiceImpl implements AuthService {
                 .email(user.getEmail())
                 .fullName(user.getFullName())
                 .avatarUrl(user.getAvatarUrl())
-                .phone(customer != null ? customer.getPhone() : null)     // Lấy từ Customer
-                .address(customer != null ? customer.getAddress() : null) // Lấy từ Customer
+                .phone(customer != null ? customer.getPhone() : null)
+                .address(customer != null ? customer.getAddress() : null)
                 .isActive(user.getIsActive())
                 .isVerified(user.getIsVerified())
                 .roles(user.getRoles() == null ? Set.of() :
                         user.getRoles().stream()
                                 .map(Role::getName)
+                                .collect(Collectors.toSet()))
+                // Permission
+                .permissions(user.getRoles() == null ? Set.of() :
+                        user.getRoles().stream()
+                                .flatMap(role -> role.getPermissions().stream())
+                                .map(permission -> permission.getName())
                                 .collect(Collectors.toSet()))
                 .createdAt(user.getCreatedAt())
                 .updatedAt(user.getUpdatedAt())
