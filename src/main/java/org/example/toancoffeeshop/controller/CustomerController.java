@@ -74,7 +74,7 @@ public class CustomerController {
 
     /** Customer xem lịch sử đơn hàng của chính mình */
     @GetMapping("/me/orders")
-    @PreAuthorize("hasAuthority('CUSTOMER:READ')")
+    @PreAuthorize("hasAuthority('CUSTOMER:READ') and authentication.name == #email")
     public ResponseEntity<ApiResponse<Page<OrderResponse>>> getMyOrders(
             @RequestParam(required = false) OrderStatus status,
             @PageableDefault(size = 10) Pageable pageable,
