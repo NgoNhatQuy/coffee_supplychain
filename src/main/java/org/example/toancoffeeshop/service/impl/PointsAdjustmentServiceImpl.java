@@ -4,7 +4,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.log4j.Log4j2;
 import org.example.toancoffeeshop.dto.request.PointsAdjustmentRequest;
 import org.example.toancoffeeshop.dto.response.PointsHistoryResponse;
-import org.example.toancoffeeshop.entity.Customer;
 import org.example.toancoffeeshop.entity.LoyaltyAccount;
 import org.example.toancoffeeshop.entity.PointsHistory;
 import org.example.toancoffeeshop.enums.LoyaltyTier;
@@ -21,7 +20,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import java.util.stream.Collectors;
 
 @Service
@@ -37,20 +35,10 @@ public class PointsAdjustmentServiceImpl implements PointsAdjustmentService {
     @Override
     public PointsHistoryResponse adjustPoints(Long customerId, PointsAdjustmentRequest request, String email) {
         // AC 24.5: Validate customer exists
-        Customer customer = customerRepository.findById(customerId)
+        customerRepository.findById(customerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer not found"));
 
-        // AC 24.5: Validate amount > 0
-        if (request.getAmount() <= 0) {
-            throw new BadRequestException("Amount must be positive");
-        }
-
-        // AC 24.5: Validate reason is not empty
-        if (request.getReason() == null || request.getReason().trim().isEmpty()) {
-            throw new BadRequestException("Reason is required");
-        }
-
-        // Get or create loyalty account
+        // Get loyalty account
         LoyaltyAccount loyaltyAccount = loyaltyAccountRepository.findByCustomerId(customerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Loyalty account not found"));
 
@@ -93,7 +81,6 @@ public class PointsAdjustmentServiceImpl implements PointsAdjustmentService {
                 .newBalance(newBalance)
                 .reason(request.getReason())
                 .adjustedBy(email)
-                .createdAt(LocalDateTime.now())
                 .build();
 
         PointsHistory saved = pointsHistoryRepository.save(history);
@@ -114,7 +101,7 @@ public class PointsAdjustmentServiceImpl implements PointsAdjustmentService {
     @Override
     public Page<PointsHistoryResponse> getPointsHistory(Long customerId, Pageable pageable) {
         // AC 24.5: Validate customer exists
-        Customer customer = customerRepository.findById(customerId)
+        customerRepository.findById(customerId)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer not found"));
 
         // Get loyalty account from customer

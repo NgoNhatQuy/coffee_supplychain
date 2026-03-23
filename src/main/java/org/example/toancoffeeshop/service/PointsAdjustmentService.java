@@ -14,5 +14,5 @@ public interface PointsAdjustmentService {
     PointsHistoryResponse adjustPoints(Long customerId, PointsAdjustmentRequest request, String email);
     
     // ── Points History ──
-    Page<PointsHistoryResponse> getPointsHistory(Long loyaltyAccountId, Pageable pageable);
+    Page<PointsHistoryResponse> getPointsHistory(Long customerId, Pageable pageable);
 }

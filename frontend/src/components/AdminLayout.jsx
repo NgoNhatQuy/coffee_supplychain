@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { getAuth, clearAuth, getRefreshToken } from '../services/authStorage'
 import { logoutRequest } from '../services/authApi'
-import { LuLayoutDashboard, LuUsers, LuShieldCheck, LuSettings, LuLogOut, LuBell, LuMenu, LuCoffee, LuClipboardList, LuMedal } from 'react-icons/lu'
+import { LuLayoutDashboard, LuUsers, LuShieldCheck, LuSettings, LuLogOut, LuBell, LuMenu, LuCoffee, LuClipboardList, LuMedal, LuStar } from 'react-icons/lu'
+import 'bootstrap-icons/font/bootstrap-icons.css'
 
 function AdminLayout({ children, title }) {
   const location = useLocation()
@@ -81,6 +82,14 @@ function AdminLayout({ children, title }) {
               >
                 <span className="sidebar-link-icon"><LuUsers size={18} /></span>
                 Quản lý khách hàng
+              </Link>
+              <Link
+                to="/admin/customer-points-adjustment"
+                className={`sidebar-link ${isActive('/admin/customer-points-adjustment')}`}
+                onClick={closeSidebar}
+              >
+                <span className="sidebar-link-icon"><LuStar size={18} /></span>
+                Quản lý Loyalty
               </Link>
             </>
           )}

@@ -1,4 +1,4 @@
-import { api } from './api';
+import api from './api';
 
 /**
  * Loyalty Configuration Service (Story 23 & 26)
@@ -29,11 +29,15 @@ export const loyaltyConfigApi = {
  */
 export const pointsAdjustmentApi = {
   // AC 24.1, 24.2: Adjust customer points
-  adjustPoints: (customerId, data) =>
-    api.post(`/customers/${customerId}/loyalty/points/adjust`, data),
+  adjustPoints: async (customerId, data) => {
+    const { data: response } = await api.post(`/api/customers/${customerId}/loyalty/points/adjust`, data)
+    return response.data
+  },
   // AC 24.3: Get points adjustment history
-  getPointsHistory: (customerId, params) =>
-    api.get(`/customers/${customerId}/loyalty/points/history`, { params }),
+  getPointsHistory: async (customerId, params) => {
+    const { data: response } = await api.get(`/api/customers/${customerId}/loyalty/points/history`, { params })
+    return response.data
+  },
 };
 
 /**
@@ -59,69 +63,4 @@ export const loyaltyReportApi = {
     }),
 };
 
-// ════════════════════════════════════ Type Definitions ════════════════════════════════════
-
-export interface LoyaltyConfig {
-  id: number;
-  pointsPerCurrency: number;
-  minOrderAmount: number;
-  excludedCategories: string;
-  expirationMonths: number;
-  evaluationPeriodMonths: number;
-  isActive: boolean;
-  lastUpdated: string;
-}
-
-export interface Tier {
-  id: number;
-  name: string;
-  minPoints: number;
-  maxPoints: number;
-  level: number;
-  description?: string;
-  inheritFromLowerTiers: boolean;
-  isActive: boolean;
-  benefits?: TierBenefit[];
-}
-
-export interface TierBenefit {
-  id: number;
-  type: 'DISCOUNT' | 'FREE_SHIPPING' | 'EXCLUSIVE_ACCESS' | 'BONUS_POINTS' | 'GIFT';
-  value: number;
-  description?: string;
-  isActive: boolean;
-}
-
-export interface PointsHistory {
-  id: number;
-  loyaltyAccountId: number;
-  adjustmentType: 'EARN' | 'REDEEM' | 'ADD' | 'DEDUCT' | 'EXPIRE' | 'ADJUST';
-  pointsAmount: number;
-  previousBalance: number;
-  newBalance: number;
-  reason?: string;
-  adjustedBy?: string;
-  orderId?: number;
-  createdAt: string;
-}
-
-export interface LoyaltyOverview {
-  totalMembers: number;
-  activeMembers: number;
-  totalPointsIssued: number;
-  totalPointsRedeemed: number;
-  totalPointsExpired: number;
-}
-
-export interface TierDistribution {
-  tier: string;
-  count: number;
-  percentage: number;
-}
-
-export interface LoyaltyEngagement {
-  avgPointsPerCustomer: number;
-  redemptionRate: number;
-  tierUpgradeRate: number;
-  tierDowngradeRate: number;
-}
+// API clients ready to use ✓

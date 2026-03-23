@@ -52,8 +52,16 @@ public class SecurityConfig {
         return email -> userRepository.findByEmail(email)
                 .map(user -> {
                     List<SimpleGrantedAuthority> authorities = new ArrayList<>();
+                    // Add roles as authorities
                     user.getRoles().forEach(role ->
                             authorities.add(new SimpleGrantedAuthority(role.getName())));
+                    // Add permissions as authorities (for @PreAuthorize to work)
+                    user.getRoles().forEach(role -> {
+                        if (role.getPermissions() != null) {
+                            role.getPermissions().forEach(permission ->
+                                    authorities.add(new SimpleGrantedAuthority(permission.getName())));
+                        }
+                    });
                     return org.springframework.security.core.userdetails.User.builder()
                             .username(user.getEmail())
                             .password(user.getPassword())

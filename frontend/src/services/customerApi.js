@@ -71,6 +71,31 @@ export const searchCustomers = async ({
   return data.data
 }
 
+// Only customers with ROLE_USER (for loyalty points adjustment)
+export const searchRoleUsers = async ({
+  keyword,
+  tier,
+  segmentId,
+  withoutTier = false,
+  withoutSegment = false,
+  page = 0,
+  size = 10,
+} = {}) => {
+  const { data } = await api.get('/api/customers/role-users', {
+    params: {
+      keyword: keyword || undefined,
+      tier: tier || undefined,
+      segmentId: segmentId || undefined,
+      withoutTier: withoutTier || undefined,
+      withoutSegment: withoutSegment || undefined,
+      page,
+      size,
+      sort: 'createdAt,desc',
+    },
+  })
+  return data.data
+}
+
 export const getCustomerById = async (customerId) => {
   const { data } = await api.get(`/api/customers/${customerId}`)
   return data.data

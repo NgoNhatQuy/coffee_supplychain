@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getMyLoyalty } from '../services/customerApi'
+import PointsHistory from '../components/PointsHistory'
 import { LuBadgePercent, LuCircleDollarSign, LuCrown } from 'react-icons/lu'
 
 const TIER_LABELS = {
@@ -47,6 +48,7 @@ function MyLoyalty() {
   const [loading, setLoading] = useState(true)
   const [loyalty, setLoyalty] = useState(null)
   const [message, setMessage] = useState({ text: '', type: '' })
+  const [myCustomerId, setMyCustomerId] = useState(null)
 
   useEffect(() => {
     let active = true
@@ -58,6 +60,7 @@ function MyLoyalty() {
         const data = await getMyLoyalty()
         if (!active) return
         setLoyalty(data)
+        setMyCustomerId(data.customerId || null)
       } catch (err) {
         if (!active) return
         setMessage({ text: err.response?.data?.message || 'Không thể tải thông tin loyalty.', type: 'danger' })
@@ -270,6 +273,15 @@ function MyLoyalty() {
               )
             })}
           </div>
+        </div>
+      </div>
+
+      <div className="cf-card">
+        <div className="cf-card-header">
+          <h5>Lịch sử điều chỉnh điểm</h5>
+        </div>
+        <div className="cf-card-body">
+          <PointsHistory customerId={myCustomerId} limit={10} />
         </div>
       </div>
     </div>

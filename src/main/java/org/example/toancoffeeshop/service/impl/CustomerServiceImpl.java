@@ -167,6 +167,26 @@ public class CustomerServiceImpl implements CustomerService {
                 });
     }
 
+    /**
+     * Tìm kiếm khách hàng có ROLE_USER (loại bỏ admin/manager/staff).
+     */
+    @Override
+    public Page<CustomerResponse> searchRoleUsers(
+            String keyword,
+            LoyaltyTier tier,
+            Long segmentId,
+            boolean withoutTier,
+            boolean withoutSegment,
+            Pageable pageable) {
+
+        return customerRepository
+                .searchRoleUsers(keyword, tier, segmentId, withoutTier, withoutSegment, pageable)
+                .map(c -> {
+                    LoyaltyAccount loyalty = loyaltyAccountRepository.findByCustomerId(c.getId()).orElse(null);
+                    return toCustomerResponse(c, loyalty);
+                });
+    }
+
 
     // ========================================================================
     // 2. ORDER MANAGEMENT

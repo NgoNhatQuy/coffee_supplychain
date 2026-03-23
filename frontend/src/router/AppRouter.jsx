@@ -15,6 +15,7 @@ import AdminLayout from '../components/AdminLayout'
 import UserLayout from '../components/UserLayout'
 import CustomerOrderHistoryManagement from '../pages/admin/CustomerOrderHistoryManagement'
 import CustomerServiceManagement from '../pages/admin/CustomerServiceManagement'
+import CustomerPointsAdjustment from '../pages/admin/CustomerPointsAdjustment'
 
 function AppRouter() {
   return (
@@ -101,6 +102,16 @@ function AppRouter() {
           <AdminRoute allowedRoles={['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF']}>
             <AdminLayout title="Quản lý khách hàng">
               <CustomerServiceManagement />
+            </AdminLayout>
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/customer-points-adjustment"
+        element={
+          <AdminRoute allowedRoles={['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF']}>
+            <AdminLayout title="Điều chỉnh điểm khách hàng">
+              <CustomerPointsAdjustment />
             </AdminLayout>
           </AdminRoute>
         }
