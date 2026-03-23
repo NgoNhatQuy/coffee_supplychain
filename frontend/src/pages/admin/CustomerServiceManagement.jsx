@@ -102,6 +102,12 @@ function CustomerServiceManagement() {
   const [segmentModalMode, setSegmentModalMode] = useState('create')
   const [savingSegment, setSavingSegment] = useState(false)
   const [segmentModalError, setSegmentModalError] = useState('')
+  const [segmentDeleteNotice, setSegmentDeleteNotice] = useState({ open: false, message: '' })
+  const [segmentDeleteConfirm, setSegmentDeleteConfirm] = useState({
+    open: false,
+    segmentId: null,
+    segmentName: '',
+  })
   const [segmentForm, setSegmentForm] = useState({
     name: '',
     description: '',
@@ -419,27 +425,40 @@ function CustomerServiceManagement() {
 
     //thông báo xác nhận với các trường hợp chắc chắn xóa thất bại.
     if (segment?.type === 'AUTO') {
-      window.alert('Không thể xóa AUTO segment')
+      setSegmentDeleteNotice({ open: true, message: 'Không thể xóa AUTO segment.' })
       return
     }
 
     if (Number(segment?.customerCount || 0) > 0) {
-      window.alert('Segment đang có customer, không thể xóa')
+      setSegmentDeleteNotice({ open: true, message: 'Segment đang có customer, không thể xóa.' })
       return
     }
 
-    const confirmed = window.confirm(`Xóa segment "${segment?.name || ''}"? Hành động này không thể hoàn tác.`)
-    if (!confirmed) return
+    setSegmentDeleteConfirm({
+      open: true,
+      segmentId,
+      segmentName: segment?.name || '',
+    })
+  }
+
+  const confirmDeleteSegment = async () => {
+    const targetSegmentId = Number(segmentDeleteConfirm.segmentId)
+    if (!targetSegmentId) {
+      setSegmentDeleteConfirm({ open: false, segmentId: null, segmentName: '' })
+      return
+    }
 
     try {
-      await deleteSegment(segmentId)
-      if (selectedSegment?.id === segmentId) {
+      await deleteSegment(targetSegmentId)
+      if (selectedSegment?.id === targetSegmentId) {
         setSelectedSegment(null)
       }
+      setSegmentDeleteConfirm({ open: false, segmentId: null, segmentName: '' })
       setMessage({ text: 'Xóa segment thành công.', type: 'success' })
       fetchSegments(segmentsPage?.number || 0)
     } catch (err) {
-      window.alert(getErrorMessage(err, 'Xóa segment thất bại.'))
+      setSegmentDeleteConfirm({ open: false, segmentId: null, segmentName: '' })
+      setSegmentDeleteNotice({ open: true, message: getErrorMessage(err, 'Xóa segment thất bại.') })
     }
   }
 
@@ -1007,6 +1026,51 @@ function CustomerServiceManagement() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {segmentDeleteNotice.open && (
+        <div className="cf-modal-backdrop" onClick={() => setSegmentDeleteNotice({ open: false, message: '' })}>
+          <div className="cf-modal" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()}>
+            <div className="cf-modal-header">
+              <h4>Thông báo</h4>
+              <button className="cf-modal-close" onClick={() => setSegmentDeleteNotice({ open: false, message: '' })}>x</button>
+            </div>
+            <div className="cf-modal-body">
+              <p style={{ margin: 0 }}>{segmentDeleteNotice.message}</p>
+            </div>
+            <div className="cf-modal-footer">
+              <button className="cf-btn primary" onClick={() => setSegmentDeleteNotice({ open: false, message: '' })}>OK</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {segmentDeleteConfirm.open && (
+        <div className="cf-modal-backdrop" onClick={() => setSegmentDeleteConfirm({ open: false, segmentId: null, segmentName: '' })}>
+          <div className="cf-modal" style={{ maxWidth: 480 }} onClick={(e) => e.stopPropagation()}>
+            <div className="cf-modal-header">
+              <h4>Xác nhận xóa segment</h4>
+              <button className="cf-modal-close" onClick={() => setSegmentDeleteConfirm({ open: false, segmentId: null, segmentName: '' })}>x</button>
+            </div>
+            <div className="cf-modal-body">
+              <p style={{ margin: 0 }}>
+                Xóa segment "{segmentDeleteConfirm.segmentName}"? Hành động này không thể hoàn tác.
+              </p>
+            </div>
+            <div className="cf-modal-footer">
+              <button
+                type="button"
+                className="cf-btn outline"
+                onClick={() => setSegmentDeleteConfirm({ open: false, segmentId: null, segmentName: '' })}
+              >
+                Hủy
+              </button>
+              <button type="button" className="cf-btn danger" onClick={confirmDeleteSegment}>
+                Xóa
+              </button>
+            </div>
           </div>
         </div>
       )}
