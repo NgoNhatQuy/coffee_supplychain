@@ -22,6 +22,7 @@ public class UserResponse {
     private Boolean isActive;
     private Boolean isVerified;
     private Set<String> roles;
+    private Set<String> permissions;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }
