@@ -6,6 +6,7 @@ import {
   deleteSegment,
   getCustomerById,
   getCustomerLoyalty,
+  getCustomersBySegment,
   getSegments,
   removeCustomersFromSegment,
   searchCustomers,
@@ -97,8 +98,18 @@ function CustomerServiceManagement() {
   const [segmentsPage, setSegmentsPage] = useState(null)
   const [loadingSegments, setLoadingSegments] = useState(false)
   const [selectedSegment, setSelectedSegment] = useState(null)
+  const [segmentCustomersPage, setSegmentCustomersPage] = useState(null)
+  const [segmentCustomersQuery, setSegmentCustomersQuery] = useState({ page: 0, size: 8 })
+  const [loadingSegmentCustomers, setLoadingSegmentCustomers] = useState(false)
+  const [segmentCustomersError, setSegmentCustomersError] = useState('')
+  const [segmentMemberKeyword, setSegmentMemberKeyword] = useState('')
+  const [segmentMemberSearchResults, setSegmentMemberSearchResults] = useState([])
+  const [segmentMemberSearchError, setSegmentMemberSearchError] = useState('')
+  const [loadingSegmentMemberSearch, setLoadingSegmentMemberSearch] = useState(false)
+  const [segmentMemberActionId, setSegmentMemberActionId] = useState('')
 
   const [showSegmentModal, setShowSegmentModal] = useState(false)
+  const [showSegmentCustomersModal, setShowSegmentCustomersModal] = useState(false)
   const [segmentModalMode, setSegmentModalMode] = useState('create')
   const [savingSegment, setSavingSegment] = useState(false)
   const [segmentModalError, setSegmentModalError] = useState('')
@@ -182,6 +193,93 @@ function CustomerServiceManagement() {
   useEffect(() => {
     fetchSegments(0)
   }, [fetchSegments])
+
+  const fetchSegmentCustomers = useCallback(async (segmentId, page = 0, size = segmentCustomersQuery.size) => {
+    if (!segmentId) {
+      setSegmentCustomersPage(null)
+      setSegmentCustomersError('')
+      return
+    }
+
+    setLoadingSegmentCustomers(true)
+    setSegmentCustomersError('')
+    try {
+      const data = await getCustomersBySegment(segmentId, { page, size })
+      setSegmentCustomersPage(data)
+      setSegmentCustomersQuery({ page: data?.number || 0, size })
+    } catch (err) {
+      setSegmentCustomersPage(null)
+      setSegmentCustomersError(getErrorMessage(err, 'Không thể tải khách hàng theo segment.'))
+    } finally {
+      setLoadingSegmentCustomers(false)
+    }
+  }, [getErrorMessage, segmentCustomersQuery.size])
+
+  const searchCustomersForSegmentMember = async () => {
+    if (!selectedSegment?.id || selectedSegment.type !== 'MANUAL') return
+
+    setLoadingSegmentMemberSearch(true)
+    setSegmentMemberSearchError('')
+    try {
+      const data = await searchCustomers({ keyword: segmentMemberKeyword.trim(), page: 0, size: 10 })
+      const existingIds = new Set((segmentCustomersPage?.content || []).map((customer) => customer.id))
+      const candidates = (data?.content || []).filter((customer) => !existingIds.has(customer.id))
+      setSegmentMemberSearchResults(candidates)
+    } catch (err) {
+      setSegmentMemberSearchResults([])
+      setSegmentMemberSearchError(getErrorMessage(err, 'Không thể tìm khách hàng để thêm vào segment.'))
+    } finally {
+      setLoadingSegmentMemberSearch(false)
+    }
+  }
+
+  const refreshSegmentAndCustomerViews = async () => {
+    await Promise.all([
+      fetchSegments(segmentsPage?.number || 0),
+      fetchCustomers(customersPage?.number || 0),
+      fetchSegmentCustomers(selectedSegment?.id, segmentCustomersPage?.number || 0, segmentCustomersQuery.size),
+    ])
+  }
+
+  const handleAssignCustomerToCurrentSegment = async (customerId) => {
+    if (!selectedSegment?.id || selectedSegment.type !== 'MANUAL') return
+
+    setSegmentMemberActionId(`add-${customerId}`)
+    try {
+      await assignCustomersToSegment(selectedSegment.id, [customerId])
+      setMessage({ text: 'Đã thêm khách hàng vào segment.', type: 'success' })
+      setSegmentMemberSearchResults((prev) => prev.filter((customer) => customer.id !== customerId))
+      await refreshSegmentAndCustomerViews()
+    } catch (err) {
+      setMessage({ text: getErrorMessage(err, 'Không thể thêm khách hàng vào segment.'), type: 'danger' })
+    } finally {
+      setSegmentMemberActionId('')
+    }
+  }
+
+  const handleRemoveCustomerFromCurrentSegment = async (customerId) => {
+    if (!selectedSegment?.id || selectedSegment.type !== 'MANUAL') return
+
+    setSegmentMemberActionId(`remove-${customerId}`)
+    try {
+      await removeCustomersFromSegment(selectedSegment.id, [customerId])
+      setMessage({ text: 'Đã gỡ khách hàng khỏi segment.', type: 'success' })
+      await refreshSegmentAndCustomerViews()
+    } catch (err) {
+      setMessage({ text: getErrorMessage(err, 'Không thể gỡ khách hàng khỏi segment.'), type: 'danger' })
+    } finally {
+      setSegmentMemberActionId('')
+    }
+  }
+
+  useEffect(() => {
+    if (!selectedSegment?.id) {
+      setSegmentCustomersPage(null)
+      setSegmentCustomersError('')
+      return
+    }
+    fetchSegmentCustomers(selectedSegment.id, 0, segmentCustomersQuery.size)
+  }, [fetchSegmentCustomers, selectedSegment?.id, segmentCustomersQuery.size])
 
   const loadCustomerDetail = async (customerId, customerFallback = null) => {
     setLoadingCustomerDetail(true)
@@ -360,6 +458,9 @@ function CustomerServiceManagement() {
       await loadCustomerDetail(targetCustomerId)
       fetchCustomers(customersPage?.number || 0)
       fetchSegments(segmentsPage?.number || 0)
+      if (selectedSegment?.id) {
+        fetchSegmentCustomers(selectedSegment.id, segmentCustomersQuery.page, segmentCustomersQuery.size)
+      }
     } catch (err) {
       setError(err, 'Cập nhật customer thất bại.')
     } finally {
@@ -441,6 +542,15 @@ function CustomerServiceManagement() {
     })
   }
 
+  const openSegmentCustomersModal = (segment) => {
+    if (!segment?.id) return
+    setSelectedSegment(segment)
+    setSegmentMemberKeyword('')
+    setSegmentMemberSearchResults([])
+    setSegmentMemberSearchError('')
+    setShowSegmentCustomersModal(true)
+  }
+
   const confirmDeleteSegment = async () => {
     const targetSegmentId = Number(segmentDeleteConfirm.segmentId)
     if (!targetSegmentId) {
@@ -452,6 +562,8 @@ function CustomerServiceManagement() {
       await deleteSegment(targetSegmentId)
       if (selectedSegment?.id === targetSegmentId) {
         setSelectedSegment(null)
+        setSegmentCustomersPage(null)
+        setSegmentCustomersError('')
       }
       setSegmentDeleteConfirm({ open: false, segmentId: null, segmentName: '' })
       setMessage({ text: 'Xóa segment thành công.', type: 'success' })
@@ -464,6 +576,7 @@ function CustomerServiceManagement() {
 
   const customers = customersPage?.content || []
   const segments = segmentsPage?.content || []
+  const customersInSelectedSegment = segmentCustomersPage?.content || []
   const autoSegmentsCount = segments.filter((segment) => segment.type === 'AUTO').length
   const manualSegmentsCount = segments.filter((segment) => segment.type === 'MANUAL').length
 
@@ -728,6 +841,12 @@ function CustomerServiceManagement() {
                     </div>
                   </div>
                   <div style={{ display: 'flex', gap: '0.3rem', flexShrink: 0 }}>
+                    <button
+                      className="cf-btn outline sm"
+                      onClick={(e) => { e.stopPropagation(); openSegmentCustomersModal(segment) }}
+                    >
+                      Hiện
+                    </button>
                     {canManageSegments && (
                       <button className="cf-btn outline sm" onClick={(e) => { e.stopPropagation(); openEditSegmentModal(segment) }}>Sửa</button>
                     )}
@@ -1026,6 +1145,169 @@ function CustomerServiceManagement() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {showSegmentCustomersModal && (
+        <div className="cf-modal-backdrop" onClick={() => setShowSegmentCustomersModal(false)}>
+          <div className="cf-modal" style={{ maxWidth: 620 }} onClick={(e) => e.stopPropagation()}>
+            <div className="cf-modal-header">
+              <h4>
+                Khách hàng trong segment
+                {selectedSegment ? `: ${selectedSegment.name}` : ''}
+              </h4>
+              <button className="cf-modal-close" onClick={() => setShowSegmentCustomersModal(false)}>x</button>
+            </div>
+            <div className="cf-modal-body" style={{ maxHeight: '58vh', overflowY: 'auto' }}>
+              {selectedSegment?.type === 'MANUAL' && (
+                <div style={{ marginBottom: '0.75rem', padding: '0.7rem', border: '1px solid #efe4d8', borderRadius: 12, background: '#fffaf6' }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.86rem', marginBottom: '0.45rem' }}>Thêm khách vào segment MANUAL</div>
+                  <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                    <input
+                      className="cf-input"
+                      style={{ flex: '1 1 260px' }}
+                      placeholder="Nhập tên / email / SĐT"
+                      value={segmentMemberKeyword}
+                      onChange={(e) => setSegmentMemberKeyword(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault()
+                          searchCustomersForSegmentMember()
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="cf-btn outline"
+                      onClick={searchCustomersForSegmentMember}
+                      disabled={loadingSegmentMemberSearch}
+                    >
+                      {loadingSegmentMemberSearch ? 'Đang tìm...' : 'Tìm khách'}
+                    </button>
+                  </div>
+
+                  {segmentMemberSearchError && (
+                    <div style={{ marginTop: '0.45rem', color: '#b91c1c', fontSize: '0.82rem' }}>{segmentMemberSearchError}</div>
+                  )}
+
+                  {segmentMemberSearchResults.length > 0 && (
+                    <div style={{ marginTop: '0.5rem', display: 'flex', flexDirection: 'column', gap: '0.35rem', maxHeight: 170, overflowY: 'auto' }}>
+                      {segmentMemberSearchResults.map((customer) => (
+                        <div
+                          key={`candidate-${selectedSegment.id}-${customer.id}`}
+                          style={{ border: '1px solid #efe4d8', borderRadius: 10, padding: '0.5rem 0.62rem', background: '#fff', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.45rem' }}
+                        >
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontWeight: 700, fontSize: '0.84rem' }}>{customer.fullName || '—'}</div>
+                            <div style={{ color: 'var(--cf-text-muted)', fontSize: '0.76rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{customer.email || '—'}</div>
+                          </div>
+                          <button
+                            type="button"
+                            className="cf-btn primary sm"
+                            onClick={() => handleAssignCustomerToCurrentSegment(customer.id)}
+                            disabled={segmentMemberActionId === `add-${customer.id}`}
+                          >
+                            {segmentMemberActionId === `add-${customer.id}` ? 'Đang thêm...' : 'Thêm'}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {selectedSegment?.type === 'AUTO' && (
+                <div style={{ marginBottom: '0.75rem', color: 'var(--cf-text-muted)', fontSize: '0.84rem' }}>
+                  Segment AUTO được tính tự động theo loyalty tier, không hỗ trợ thêm/xóa thủ công.
+                </div>
+              )}
+
+              {loadingSegmentCustomers && (
+                <div style={{ color: 'var(--cf-text-muted)', fontSize: '0.86rem' }}>
+                  Đang tải khách hàng trong segment...
+                </div>
+              )}
+
+              {!loadingSegmentCustomers && segmentCustomersError && (
+                <div style={{ color: '#b91c1c', fontSize: '0.86rem' }}>
+                  {segmentCustomersError}
+                </div>
+              )}
+
+              {!loadingSegmentCustomers && !segmentCustomersError && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                  {customersInSelectedSegment.map((customer) => (
+                    <div
+                      key={`segment-modal-${selectedSegment?.id || 'na'}-${customer.id}`}
+                      style={{
+                        border: '1px solid #efe4d8',
+                        borderRadius: 10,
+                        padding: '0.62rem 0.75rem',
+                        background: '#fff',
+                        display: 'grid',
+                        gap: '0.2rem',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.55rem' }}>
+                        <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>{customer.fullName || '—'}</div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                          {customer.loyalty?.tier && (
+                            <span style={{ ...getTierTone(customer.loyalty.tier), padding: '0.12rem 0.48rem', borderRadius: 999, border: '1px solid', fontSize: '0.7rem', fontWeight: 700 }}>
+                              {customer.loyalty.tier}
+                            </span>
+                          )}
+                          {selectedSegment?.type === 'MANUAL' && (
+                            <button
+                              type="button"
+                              className="cf-btn danger sm"
+                              onClick={() => handleRemoveCustomerFromCurrentSegment(customer.id)}
+                              disabled={segmentMemberActionId === `remove-${customer.id}`}
+                            >
+                              {segmentMemberActionId === `remove-${customer.id}` ? 'Đang xóa...' : 'Xóa'}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <div style={{ color: 'var(--cf-text-muted)', fontSize: '0.8rem' }}>{customer.email || '—'}</div>
+                      <div style={{ color: 'var(--cf-text-muted)', fontSize: '0.8rem' }}>{customer.phone || '—'}</div>
+                    </div>
+                  ))}
+
+                  {customersInSelectedSegment.length === 0 && (
+                    <div style={{ color: 'var(--cf-text-muted)', fontSize: '0.86rem' }}>
+                      Segment này hiện chưa có khách hàng.
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+            <div className="cf-modal-footer" style={{ justifyContent: 'space-between' }}>
+              <div style={{ fontSize: '0.82rem', color: 'var(--cf-text-muted)' }}>
+                {selectedSegment ? `Tổng: ${segmentCustomersPage?.totalElements || 0} khách` : ''}
+              </div>
+              <div style={{ display: 'flex', gap: '0.45rem' }}>
+                <button
+                  type="button"
+                  className="cf-btn outline sm"
+                  disabled={!selectedSegment || (segmentCustomersPage?.number || 0) <= 0}
+                  onClick={() => selectedSegment && fetchSegmentCustomers(selectedSegment.id, (segmentCustomersPage?.number || 0) - 1, segmentCustomersQuery.size)}
+                >
+                  Trang trước
+                </button>
+                <button
+                  type="button"
+                  className="cf-btn outline sm"
+                  disabled={!selectedSegment || (segmentCustomersPage?.number || 0) + 1 >= (segmentCustomersPage?.totalPages || 0)}
+                  onClick={() => selectedSegment && fetchSegmentCustomers(selectedSegment.id, (segmentCustomersPage?.number || 0) + 1, segmentCustomersQuery.size)}
+                >
+                  Trang sau
+                </button>
+                <button type="button" className="cf-btn primary" onClick={() => setShowSegmentCustomersModal(false)}>
+                  Đóng
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

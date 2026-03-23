@@ -191,7 +191,6 @@ function CustomerOrderHistoryManagement() {
 
   const handleStatusChange = async (orderId, newStatus) => {
     setUpdatingOrderId(orderId)
-    // Cập nhật lạc quan: đổi trạng thái trên UI trước, lỗi thì rollback.
     const snapshot = ordersMaster
     setOrdersMaster((prev) =>
       prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o))
