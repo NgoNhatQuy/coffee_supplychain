@@ -26,8 +26,13 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.nio.charset.StandardCharsets;
@@ -394,9 +399,9 @@ public class AuthServiceImpl implements AuthService {
             loyaltyAccountRepository.save(loyalty);
         }
 
-        // =================================================
-        // EMAIL
-        // =================================================
+    // =================================================
+    // EMAIL
+    // =================================================
 
         sendAccountCreatedEmail(savedUser.getEmail(), request.getPassword());
 
@@ -588,30 +593,71 @@ public class AuthServiceImpl implements AuthService {
     // ════════════════════════════════════════════════════════════════
     @Override
     @Transactional
-    public UserResponse updateAccount(String email, UpdateAccountRequest request) {
+    public UserResponse updateAccountWithFile(String email,
+                                              String fullName,
+                                              String phone,
+                                              String address,
+                                              MultipartFile avatarFile) {
 
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "email", email));
 
         Customer customer = customerRepository.findByUserId(user.getId()).orElse(null);
 
-        // Cập nhật User
-        if (request.getFullName() != null) {
-            user.setFullName(request.getFullName());
-            if (customer != null) customer.setFullName(request.getFullName()); // Đồng bộ tên
-        }
-        if (request.getAvatarUrl() != null) {
-            user.setAvatarUrl(request.getAvatarUrl());
+        // ===== UPDATE USER =====
+        if (fullName != null && !fullName.trim().isEmpty()) {
+            user.setFullName(fullName);
+            if (customer != null) {
+                customer.setFullName(fullName);
+            }
         }
 
-        // Cập nhật Customer
+        // ===== UPDATE CUSTOMER =====
         if (customer != null) {
-            if (request.getPhone() != null) {
-                customer.setPhone(request.getPhone());
+            if (phone != null && !phone.trim().isEmpty()) {
+                customer.setPhone(phone);
             }
-            if (request.getAddress() != null) {
-                customer.setAddress(request.getAddress());
+
+            if (address != null && !address.trim().isEmpty()) {
+                customer.setAddress(address);
             }
+        }
+
+        // ===== UPLOAD AVATAR =====
+        if (avatarFile != null && !avatarFile.isEmpty()) {
+
+            String contentType = avatarFile.getContentType();
+
+            // chỉ cho phép ảnh
+            if (contentType == null || !contentType.startsWith("image/")) {
+                throw new BadRequestException("Chỉ được upload file ảnh");
+            }
+
+            // giới hạn 5MB
+            if (avatarFile.getSize() > 5 * 1024 * 1024) {
+                throw new BadRequestException("Ảnh tối đa 5MB");
+            }
+
+            try {
+                String fileName = System.currentTimeMillis() + "_" + avatarFile.getOriginalFilename();
+
+                Path uploadPath = Paths.get("uploads/");
+                if (!Files.exists(uploadPath)) {
+                    Files.createDirectories(uploadPath);
+                }
+
+                Path filePath = uploadPath.resolve(fileName);
+                Files.write(filePath, avatarFile.getBytes());
+
+                user.setAvatarUrl("/uploads/" + fileName);
+
+            } catch (IOException e) {
+                throw new RuntimeException("Upload ảnh thất bại");
+            }
+        }
+
+        // Save
+        if (customer != null) {
             customerRepository.save(customer);
         }
 
@@ -701,6 +747,7 @@ public class AuthServiceImpl implements AuthService {
                 .id(user.getId())
                 .email(user.getEmail())
                 .fullName(user.getFullName())
+                .avatarUrl(user.getAvatarUrl())
                 .phone(customer != null ? customer.getPhone() : null)     // Lấy từ Customer
                 .address(customer != null ? customer.getAddress() : null) // Lấy từ Customer
                 .isActive(user.getIsActive())

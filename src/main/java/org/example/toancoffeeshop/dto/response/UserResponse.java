@@ -16,6 +16,7 @@ public class UserResponse {
     private Long id;
     private String email;
     private String fullName;
+    private String avatarUrl;
     private String phone;
     private String address;
     private Boolean isActive;

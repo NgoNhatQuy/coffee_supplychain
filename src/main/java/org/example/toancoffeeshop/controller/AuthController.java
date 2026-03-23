@@ -8,11 +8,13 @@ import org.example.toancoffeeshop.dto.response.AuthResponse;
 import org.example.toancoffeeshop.dto.response.UserResponse;
 import org.example.toancoffeeshop.service.AuthService;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -177,12 +179,22 @@ public class AuthController {
      * PUT /api/auth/update-account
      * Body: { fullName, phone, address } — field nào null thì giữ nguyên
      */
-    @PutMapping("/update-account")
+    @PutMapping(value = "/update-account", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<ApiResponse<UserResponse>> updateAccount(
             @AuthenticationPrincipal UserDetails userDetails,
-            @Valid @RequestBody UpdateAccountRequest request) {
+            @RequestParam(required = false) String fullName,
+            @RequestParam(required = false) String phone,
+            @RequestParam(required = false) String address,
+            @RequestParam(required = false) MultipartFile avatarFile
+    ) {
+        UserResponse response = authService.updateAccountWithFile(
+                userDetails.getUsername(),
+                fullName,
+                phone,
+                address,
+                avatarFile
+        );
 
-        UserResponse response = authService.updateAccount(userDetails.getUsername(), request);
         return ResponseEntity.ok(ApiResponse.success("Cập nhật thông tin thành công", response));
     }
 
