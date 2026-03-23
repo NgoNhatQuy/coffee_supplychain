@@ -590,8 +590,20 @@ function PromotionManagement() {
 
   const openPromoCoupons = async (promo) => {
     try {
-      const coupons = await getAllCoupons({ promotionId: promo.id })
-      setPromoCoupons(coupons || [])
+      const data = await getAllCoupons({
+        page: 0,
+        size: 500,
+        promotionId: promo.id,
+        sortBy: 'created_at',
+        sortDir: 'desc',
+      })
+      const rawCoupons = Array.isArray(data)
+        ? data
+        : Array.isArray(data?.content)
+          ? data.content
+          : []
+      const promoCouponsOnly = rawCoupons.filter((c) => Number(c?.promotion_id ?? c?.promotionId) === Number(promo.id))
+      setPromoCoupons(promoCouponsOnly)
       setSelectedPromoForCoupons(promo)
       setShowCouponsModal(true)
     } catch (err) {
@@ -1738,8 +1750,8 @@ function PromotionManagement() {
                       const promotion = getPromotionById(promotionId, promotions)
                       return (
                         <div>
-                          <div><strong>Đang Hoạt Động:</strong> {validateCouponResult.valid ? 'Có' : 'Không'}</div>
-                          <div><strong>khuyến mãi:</strong> {promotion?.name || getCouponPromotionName(selectedCouponForValidation, promotions)}</div>
+                          <div><strong>Đang hoạt động:</strong> {validateCouponResult.valid ? 'Có' : 'Không'}</div>
+                          <div><strong>Khuyến mãi:</strong> {promotion?.name || getCouponPromotionName(selectedCouponForValidation, promotions)}</div>
                           <div><strong>Mức giảm:</strong> {getDiscountTypeLabel(validateCouponResult.discount_type) ?? '-'} / {validateCouponResult.discount_value ?? '-'}</div>
                           <div><strong>Thời gian kết thúc:</strong> {formatDateTimeDisplay(promotion?.endDate)}</div>
                           <div><strong>Lượt còn lại:</strong> {validateCouponResult.remaining_uses ?? '-'}</div>

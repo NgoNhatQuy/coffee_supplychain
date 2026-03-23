@@ -97,7 +97,7 @@ function AppRouter() {
         path="/admin/promotions"
         element={
           <AdminRoute>
-            <AdminLayout title="Promotion Management">
+            <AdminLayout title="Dịch Vụ Kết Nối Khách Hàng">
               <PromotionManagement />
             </AdminLayout>
           </AdminRoute>
