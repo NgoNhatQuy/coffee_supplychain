@@ -30,7 +30,7 @@ public class CustomerController {
 
     /** Create new customer account */
     @PostMapping
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_STAFF')")
+    @PreAuthorize("hasAuthority('CUSTOMER:CREATE')")
     public ResponseEntity<ApiResponse<CustomerResponse>> createCustomer(
             @Valid @RequestBody CreateCustomerRequest request) {
 
@@ -42,7 +42,7 @@ public class CustomerController {
 
     /** Get customer profile by id */
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_STAFF')")
+    @PreAuthorize("hasAuthority('CUSTOMER:READ')")
     public ResponseEntity<ApiResponse<CustomerResponse>> getCustomer(@PathVariable Long id) {
 
         return ResponseEntity.ok(
@@ -55,7 +55,7 @@ public class CustomerController {
 
     /** Update customer profile */
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_STAFF')")
+    @PreAuthorize("hasAuthority('CUSTOMER:UPDATE')")
     public ResponseEntity<ApiResponse<CustomerResponse>> updateCustomer(
             @PathVariable Long id,
             @Valid @RequestBody UpdateCustomerRequest request) {
@@ -74,7 +74,7 @@ public class CustomerController {
 
     /** Customer xem lịch sử đơn hàng của chính mình */
     @GetMapping("/me/orders")
-    @PreAuthorize("hasAnyAuthority('ROLE_CUSTOMER','ROLE_USER')")
+    @PreAuthorize("hasAuthority('CUSTOMER:READ')")
     public ResponseEntity<ApiResponse<Page<OrderResponse>>> getMyOrders(
             @RequestParam(required = false) OrderStatus status,
             @PageableDefault(size = 10) Pageable pageable,
@@ -92,7 +92,7 @@ public class CustomerController {
 
     /** Customer hủy đơn hàng của mình */
     @PutMapping("/me/orders/{orderId}/cancel")
-    @PreAuthorize("hasAnyAuthority('ROLE_CUSTOMER','ROLE_USER')")
+    @PreAuthorize("hasAuthority('CUSTOMER:UPDATE')")
     public ResponseEntity<ApiResponse<OrderResponse>> cancelMyOrder(
             @PathVariable Long orderId,
             Authentication authentication) {
@@ -113,7 +113,7 @@ public class CustomerController {
 
     /** Search & filter customers */
     @GetMapping
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_STAFF')")
+    @PreAuthorize("hasAuthority('CUSTOMER:READ')")
     public ResponseEntity<ApiResponse<Page<CustomerResponse>>> searchCustomers(
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) LoyaltyTier tier,
@@ -147,7 +147,7 @@ public class CustomerController {
 
     /** Admin/Staff xem lịch sử đơn hàng của customer */
     @GetMapping("/{id}/orders")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_STAFF')")
+    @PreAuthorize("hasAuthority('CUSTOMER:READ')")
     public ResponseEntity<ApiResponse<Page<OrderResponse>>> getOrderHistory(
             @PathVariable Long id,
             @RequestParam(required = false) OrderStatus status,
@@ -163,7 +163,7 @@ public class CustomerController {
 
     /** Get chi tiết đơn hàng */
     @GetMapping("/{id}/orders/{orderId}")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_STAFF')")
+    @PreAuthorize("hasAuthority('CUSTOMER:READ')")
     public ResponseEntity<ApiResponse<OrderResponse>> getOrderDetail(
             @PathVariable Long id,
             @PathVariable Long orderId) {
@@ -178,7 +178,7 @@ public class CustomerController {
 
     /** Update trạng thái đơn hàng */
     @PutMapping("/{orderId}/status")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_STAFF')")
+    @PreAuthorize("hasAuthority('CUSTOMER:UPDATE')")
     public ResponseEntity<ApiResponse<OrderResponse>> updateOrderStatus(
             @PathVariable Long orderId,
             @Valid @RequestBody UpdateOrderStatusRequest request) {
@@ -200,7 +200,7 @@ public class CustomerController {
 
     /** Get loyalty info của customer */
     @GetMapping("/{id}/loyalty")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_STAFF')")
+    @PreAuthorize("hasAuthority('CUSTOMER:READ')")
     public ResponseEntity<ApiResponse<LoyaltyResponse>> getLoyalty(
             @PathVariable Long id) {
 
@@ -214,7 +214,7 @@ public class CustomerController {
 
     /** Customer tự xem loyalty của mình */
     @GetMapping("/me/loyalty")
-    @PreAuthorize("hasAnyAuthority('ROLE_CUSTOMER','ROLE_USER')")
+    @PreAuthorize("hasAuthority('CUSTOMER:READ')")
     public ResponseEntity<ApiResponse<LoyaltyResponse>> getMyLoyalty(
             Authentication authentication) {
 
@@ -237,7 +237,7 @@ public class CustomerController {
 
     /** Get danh sách segments */
     @GetMapping("/segments")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER')")
+    @PreAuthorize("hasAuthority('CUSTOMER_SEGMENT:READ')")
     public ResponseEntity<ApiResponse<Page<SegmentResponse>>> getAllSegments(
             @PageableDefault(size = 20) Pageable pageable) {
 
@@ -251,7 +251,7 @@ public class CustomerController {
 
     /** Create segment */
     @PostMapping("/segments")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER')")
+    @PreAuthorize("hasAuthority('CUSTOMER_SEGMENT:CREATE')")
     public ResponseEntity<ApiResponse<SegmentResponse>> createSegment(
             @Valid @RequestBody SegmentRequest request) {
 
@@ -264,7 +264,7 @@ public class CustomerController {
 
     /** Update segment */
     @PutMapping("/segments/{segmentId}")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER')")
+    @PreAuthorize("hasAuthority('CUSTOMER_SEGMENT:UPDATE')")
     public ResponseEntity<ApiResponse<SegmentResponse>> updateSegment(
             @PathVariable Long segmentId,
             @Valid @RequestBody SegmentRequest request) {
@@ -279,7 +279,7 @@ public class CustomerController {
 
     /** Delete segment */
     @DeleteMapping("/segments/{segmentId}")
-    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("hasAuthority('CUSTOMER_SEGMENT:DELETE')")
     public ResponseEntity<ApiResponse<Void>> deleteSegment(
             @PathVariable Long segmentId) {
 
@@ -292,7 +292,7 @@ public class CustomerController {
 
     /** Get customers thuộc 1 segment */
     @GetMapping("/segments/{segmentId}/customers")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_STAFF')")
+    @PreAuthorize("hasAuthority('CUSTOMER_SEGMENT:READ')")
     public ResponseEntity<ApiResponse<Page<CustomerResponse>>> getCustomersBySegment(
             @PathVariable Long segmentId,
             @PageableDefault(size = 10) Pageable pageable) {
@@ -307,7 +307,7 @@ public class CustomerController {
 
     /** Assign customers vào segment MANUAL */
     @PostMapping("/segments/{segmentId}/assign")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER')")
+    @PreAuthorize("hasAuthority('CUSTOMER_SEGMENT:UPDATE')")
     public ResponseEntity<ApiResponse<Void>> assignCustomers(
             @PathVariable Long segmentId,
             @Valid @RequestBody AssignSegmentRequest request) {
@@ -321,7 +321,7 @@ public class CustomerController {
 
     /** Remove customers khỏi segment MANUAL */
     @PostMapping("/segments/{segmentId}/remove")
-    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER')")
+    @PreAuthorize("hasAuthority('CUSTOMER_SEGMENT:UPDATE')")
     public ResponseEntity<ApiResponse<Void>> removeCustomers(
             @PathVariable Long segmentId,
             @Valid @RequestBody AssignSegmentRequest request) {
