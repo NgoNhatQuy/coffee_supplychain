@@ -24,18 +24,22 @@ function RoleManagement() {
   const [showCreateRole, setShowCreateRole] = useState(false)
   const [newRole, setNewRole] = useState({ name: '', description: '' })
   const [creatingRole, setCreatingRole] = useState(false)
+  const [createRoleMsg, setCreateRoleMsg] = useState({ text: '', type: '' })
 
   const [showEditRole, setShowEditRole] = useState(false)
   const [editRole, setEditRole] = useState({ name: '', description: '' })
   const [editingRole, setEditingRole] = useState(false)
+  const [editRoleMsg, setEditRoleMsg] = useState({ text: '', type: '' })
 
   const [showCreatePerm, setShowCreatePerm] = useState(false)
   const [newPerm, setNewPerm] = useState({ name: '', description: '' })
   const [creatingPerm, setCreatingPerm] = useState(false)
+  const [createPermMsg, setCreatePermMsg] = useState({ text: '', type: '' })
 
   const [showEditPerm, setShowEditPerm] = useState(false)
   const [editPerm, setEditPerm] = useState({ id: null, name: '', description: '' })
   const [editingPerm, setEditingPerm] = useState(false)
+  const [editPermMsg, setEditPermMsg] = useState({ text: '', type: '' })
 
   const [openMenuPermId, setOpenMenuPermId] = useState(null)
 
@@ -139,7 +143,7 @@ function RoleManagement() {
         await handleSelectRole(created)
       }
     } catch (err) {
-      setMsg({ text: err.response?.data?.message || 'Tao role that bai.', type: 'danger' })
+      setCreateRoleMsg({ text: err.response?.data?.message || 'Tao role that bai.', type: 'danger' })
     } finally {
       setCreatingRole(false)
     }
@@ -147,6 +151,7 @@ function RoleManagement() {
 
   const openEditRole = () => {
     if (!selectedRole) return
+    setEditRoleMsg({ text: '', type: '' })
     setEditRole({ name: selectedRole.name, description: selectedRole.description || '' })
     setShowEditRole(true)
   }
@@ -167,7 +172,7 @@ function RoleManagement() {
       setMsg({ text: 'Cap nhat role thanh cong!', type: 'success' })
       await loadData()
     } catch (err) {
-      setMsg({ text: err.response?.data?.message || 'Cap nhat role that bai.', type: 'danger' })
+      setEditRoleMsg({ text: err.response?.data?.message || 'Cap nhat role that bai.', type: 'danger' })
     } finally {
       setEditingRole(false)
     }
@@ -203,13 +208,14 @@ function RoleManagement() {
       setMsg({ text: 'Tao permission thanh cong!', type: 'success' })
       await loadData()
     } catch (err) {
-      setMsg({ text: err.response?.data?.message || 'Tao permission that bai.', type: 'danger' })
+      setCreatePermMsg({ text: err.response?.data?.message || 'Tao permission that bai.', type: 'danger' })
     } finally {
       setCreatingPerm(false)
     }
   }
 
   const openEditPerm = (perm) => {
+    setEditPermMsg({ text: '', type: '' })
     setEditPerm({ id: perm.id, name: perm.name, description: perm.description || '' })
     setShowEditPerm(true)
   }
@@ -226,7 +232,7 @@ function RoleManagement() {
       setMsg({ text: 'Cap nhat permission thanh cong!', type: 'success' })
       await loadData()
     } catch (err) {
-      setMsg({ text: err.response?.data?.message || 'Cap nhat permission that bai.', type: 'danger' })
+      setEditPermMsg({ text: err.response?.data?.message || 'Cap nhat permission that bai.', type: 'danger' })
     } finally {
       setEditingPerm(false)
     }
@@ -378,6 +384,12 @@ function RoleManagement() {
             </div>
             <form onSubmit={handleCreateRole}>
               <div className="cf-modal-body">
+                {createRoleMsg.text && (
+                  <div className={`cf-alert ${createRoleMsg.type}`} style={{ marginBottom: '1rem' }}>
+                    <span>{createRoleMsg.text}</span>
+                    <button type="button" className="cf-alert-close" onClick={() => setCreateRoleMsg({ text: '', type: '' })}>x</button>
+                  </div>
+                )}
                 <div className="cf-form-group">
                   <label className="cf-form-label">Ten Role *</label>
                   <input className="cf-input" required placeholder="VD: ROLE_MANAGER" value={newRole.name}
@@ -409,6 +421,12 @@ function RoleManagement() {
             </div>
             <form onSubmit={handleEditRole}>
               <div className="cf-modal-body">
+                {editRoleMsg.text && (
+                  <div className={`cf-alert ${editRoleMsg.type}`} style={{ marginBottom: '1rem' }}>
+                    <span>{editRoleMsg.text}</span>
+                    <button type="button" className="cf-alert-close" onClick={() => setEditRoleMsg({ text: '', type: '' })}>x</button>
+                  </div>
+                )}
                 <div className="cf-form-group">
                   <label className="cf-form-label">Ten Role *</label>
                   <input className="cf-input" required value={editRole.name}
@@ -440,6 +458,12 @@ function RoleManagement() {
             </div>
             <form onSubmit={handleEditPerm}>
               <div className="cf-modal-body">
+                {editPermMsg.text && (
+                  <div className={`cf-alert ${editPermMsg.type}`} style={{ marginBottom: '1rem' }}>
+                    <span>{editPermMsg.text}</span>
+                    <button type="button" className="cf-alert-close" onClick={() => setEditPermMsg({ text: '', type: '' })}>x</button>
+                  </div>
+                )}
                 <div className="cf-form-group">
                   <label className="cf-form-label">Ten Permission *</label>
                   <input className="cf-input" required value={editPerm.name}
@@ -471,6 +495,12 @@ function RoleManagement() {
             </div>
             <form onSubmit={handleCreatePerm}>
               <div className="cf-modal-body">
+                {createPermMsg.text && (
+                  <div className={`cf-alert ${createPermMsg.type}`} style={{ marginBottom: '1rem' }}>
+                    <span>{createPermMsg.text}</span>
+                    <button type="button" className="cf-alert-close" onClick={() => setCreatePermMsg({ text: '', type: '' })}>x</button>
+                  </div>
+                )}
                 <div className="cf-form-group">
                   <label className="cf-form-label">Ten Permission *</label>
                   <input className="cf-input" required placeholder="VD: user:read, product:create" value={newPerm.name}

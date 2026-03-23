@@ -20,12 +20,14 @@ function UserManagement() {
         fullName: '', email: '', password: '', phone: '', address: '', roleNames: [],
     })
     const [creating, setCreating] = useState(false)
+    const [createMsg, setCreateMsg] = useState({ text: '', type: '' })
 
     // Assign role modal
     const [showAssign, setShowAssign] = useState(false)
     const [assignUser, setAssignUser] = useState(null)
     const [selectedRoleIds, setSelectedRoleIds] = useState([])
     const [assigning, setAssigning] = useState(false)
+    const [assignMsg, setAssignMsg] = useState({ text: '', type: '' })
 
     const currentUser = getAuth()?.user
     const currentRoles = currentUser?.roles || []
@@ -84,7 +86,7 @@ function UserManagement() {
             setMsg({ text: 'Tạo user thành công!', type: 'success' })
             await loadData()
         } catch (err) {
-            setMsg({ text: err.response?.data?.message || 'Tạo user thất bại.', type: 'danger' })
+            setCreateMsg({ text: err.response?.data?.message || 'Tạo user thất bại.', type: 'danger' })
         } finally {
             setCreating(false)
         }
@@ -123,6 +125,7 @@ function UserManagement() {
     const openAssignModal = (user) => {
         if (!canAssignRole) return
         setAssignUser(user)
+        setAssignMsg({ text: '', type: '' })
         const currentRoleIds = roles
             .filter((r) => user.roles?.includes(r.name))
             .map((r) => r.id)
@@ -134,7 +137,7 @@ function UserManagement() {
         if (isSelf(assignUser)) {
             const adminRole = roles.find((r) => r.name === 'ROLE_ADMIN')
             if (adminRole && !selectedRoleIds.includes(adminRole.id)) {
-                setMsg({ text: 'Không thể bỏ ROLE_ADMIN khỏi chính bạn!', type: 'danger' })
+                setAssignMsg({ text: 'Không thể bỏ ROLE_ADMIN khỏi chính bạn!', type: 'danger' })
                 setAssigning(false)
                 return
             }
@@ -146,7 +149,7 @@ function UserManagement() {
             setMsg({ text: `Cập nhật role cho ${assignUser.email} thành công!`, type: 'success' })
             await loadData()
         } catch (err) {
-            setMsg({ text: err.response?.data?.message || 'Gán role thất bại.', type: 'danger' })
+            setAssignMsg({ text: err.response?.data?.message || 'Gán role thất bại.', type: 'danger' })
         } finally {
             setAssigning(false)
         }
@@ -156,11 +159,12 @@ function UserManagement() {
         if (isSelf(assignUser)) {
             const adminRole = roles.find((r) => r.name === 'ROLE_ADMIN')
             if (adminRole && adminRole.id !== id) {
-                setMsg({ text: 'Không thể bỏ ROLE_ADMIN khỏi chính bạn!', type: 'danger' })
+                setAssignMsg({ text: 'Không thể bỏ ROLE_ADMIN khỏi chính bạn!', type: 'danger' })
                 return
             }
         }
         setSelectedRoleIds([id])
+        setAssignMsg({ text: '', type: '' })
     }
 
     const handleCreateRoleChange = (roleName) => {
@@ -321,6 +325,12 @@ function UserManagement() {
                         </div>
                         <form onSubmit={handleCreate}>
                             <div className="cf-modal-body">
+                                {createMsg.text && (
+                                    <div className={`cf-alert ${createMsg.type}`} style={{ marginBottom: '1rem' }}>
+                                        <span>{createMsg.text}</span>
+                                        <button type="button" className="cf-alert-close" onClick={() => setCreateMsg({ text: '', type: '' })}>×</button>
+                                    </div>
+                                )}
                                 <div className="cf-form-group">
                                     <label className="cf-form-label">Họ và tên *</label>
                                     <input className="cf-input" required value={createForm.fullName}
@@ -382,6 +392,12 @@ function UserManagement() {
                             <button className="cf-modal-close" onClick={() => setShowAssign(false)}>×</button>
                         </div>
                         <div className="cf-modal-body">
+                            {assignMsg.text && (
+                                <div className={`cf-alert ${assignMsg.type}`} style={{ marginBottom: '1rem' }}>
+                                    <span>{assignMsg.text}</span>
+                                    <button type="button" className="cf-alert-close" onClick={() => setAssignMsg({ text: '', type: '' })}>×</button>
+                                </div>
+                            )}
                             <div style={{ marginBottom: '0.5rem', fontSize: '0.85rem', color: 'var(--cf-text-muted)' }}>
                                 Chỉ được chọn 1 role.
                             </div>
