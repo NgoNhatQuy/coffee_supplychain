@@ -14,6 +14,8 @@ import java.util.List;
 @Repository
 public interface PointsHistoryRepository extends JpaRepository<PointsHistory, Long> {
     Page<PointsHistory> findByLoyaltyAccountId(Long loyaltyAccountId, Pageable pageable);
+
+    Page<PointsHistory> findAllByOrderByCreatedAtDesc(Pageable pageable);
     
     List<PointsHistory> findByAdjustmentType(PointsAdjustmentType adjustmentType);
     

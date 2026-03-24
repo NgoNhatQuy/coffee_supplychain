@@ -43,6 +43,11 @@ export const pointsAdjustmentApi = {
     const { data: response } = await api.get('/api/customers/me/loyalty/points/history', { params })
     return response.data
   },
+  // Admin dashboard activity feed
+  getRecentPointsHistory: async (params) => {
+    const { data: response } = await api.get('/api/customers/loyalty/points/history/recent', { params })
+    return response.data
+  },
 };
 
 /**

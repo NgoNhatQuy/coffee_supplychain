@@ -87,6 +87,21 @@ public class PointsAdjustmentController {
         );
     }
 
+        /**
+         * Admin dashboard: lấy hoạt động điều chỉnh điểm gần đây toàn hệ thống
+         */
+        @GetMapping("/loyalty/points/history/recent")
+        @PreAuthorize("hasAuthority('LOYALTY:ADJUST_POINTS')")
+        public ResponseEntity<ApiResponse<Page<PointsHistoryResponse>>> getRecentPointsHistory(
+                        @PageableDefault(size = 6, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+
+                Page<PointsHistoryResponse> response = pointsAdjustmentService.getRecentPointsHistory(pageable);
+
+                return ResponseEntity.ok(
+                                ApiResponse.success("Hoạt động điều chỉnh điểm gần đây", response)
+                );
+        }
+
     /**
      * Customer tự xem lịch sử điều chỉnh điểm của chính mình
      */

@@ -5,6 +5,8 @@ import { pointsAdjustmentApi } from '../../services/loyaltyApi'
 import { LuSearch, LuSend, LuHistory, LuCrown } from 'react-icons/lu'
 import './CustomerPointsAdjustment.css'
 
+const LAST_SELECTED_CUSTOMER_KEY = 'cpa-last-selected-customer-id'
+
 function CustomerPointsAdjustment() {
     const [customers, setCustomers] = useState([])
     const [loading, setLoading] = useState(true)
@@ -42,8 +44,12 @@ function CustomerPointsAdjustment() {
         (c.phone?.includes(searchInput) || false)
     )
 
+    const vipCustomers = customers.filter((c) => ['GOLD', 'PLATINUM'].includes(c.loyalty?.tier)).length
+    const activeCustomers = customers.filter((c) => c.isActive !== false).length
+
     const handleSelectCustomer = useCallback(async (customer) => {
         setSelectedCustomer(customer)
+        localStorage.setItem(LAST_SELECTED_CUSTOMER_KEY, String(customer.id))
         setAdjustmentAmount('')
         setReason('')
         setPointsHistory([])
@@ -82,6 +88,20 @@ function CustomerPointsAdjustment() {
         }
     }, [])
 
+    useEffect(() => {
+        if (!customers.length || selectedCustomer) return
+
+        const lastSelectedId = localStorage.getItem(LAST_SELECTED_CUSTOMER_KEY)
+        if (!lastSelectedId) return
+
+        const previousCustomer = customers.find((customer) => String(customer.id) === lastSelectedId)
+        if (previousCustomer) {
+            handleSelectCustomer(previousCustomer)
+        } else {
+            localStorage.removeItem(LAST_SELECTED_CUSTOMER_KEY)
+        }
+    }, [customers, selectedCustomer, handleSelectCustomer])
+
     const getAmountError = () => {
         const amount = parseInt(adjustmentAmount, 10) || 0
         if (!adjustmentAmount) return 'Nhập số điểm'
@@ -118,6 +138,7 @@ function CustomerPointsAdjustment() {
                 const newTier = loyalty.tier
                 const oldPoints = currentPoints
                 const newPoints = loyalty.points || 0
+                const tierChanged = oldTier !== newTier && oldTier && newTier
                 
                 setLoyaltyInfo(loyalty)
                 setCurrentPoints(newPoints)
@@ -126,7 +147,7 @@ function CustomerPointsAdjustment() {
                 let message = `${adjustmentType === 'ADD' ? 'Cộng' : 'Trừ'} ${amount} điểm`
                 message += ` • ${oldPoints} → ${newPoints}`
                 
-                if (oldTier !== newTier && oldTier && newTier) {
+                if (tierChanged) {
                     const oldLevel = getTierLevel(oldTier)
                     const newLevel = getTierLevel(newTier)
                     if (newLevel > oldLevel) {
@@ -139,6 +160,14 @@ function CustomerPointsAdjustment() {
                 // Use warning (red) for deduction, success (green) for addition
                 const messageType = adjustmentType === 'ADD' ? 'success' : 'warning'
                 setMessageState({ text: message, type: messageType })
+
+                // Reload page once when tier changes so list badges and stats sync immediately.
+                if (tierChanged) {
+                    localStorage.setItem(LAST_SELECTED_CUSTOMER_KEY, String(selectedCustomer.id))
+                    setTimeout(() => {
+                        window.location.reload()
+                    }, 900)
+                }
             } catch {
                 // Ignore error if loyalty account doesn't exist
                 console.warn('Could not load loyalty info after adjustment')
@@ -201,6 +230,25 @@ function CustomerPointsAdjustment() {
         <div className="cpa-container">
             <div className="cpa-header">
                 <h1>Khách hàng thân thiết</h1>
+                <p>Theo dõi hạng thành viên và điều chỉnh điểm với độ chính xác cao.</p>
+                <div className="cpa-header-stats">
+                    <div className="cpa-header-chip">
+                        <span className="cpa-header-chip-label">Khách hàng</span>
+                        <strong>{customers.length}</strong>
+                    </div>
+                    <div className="cpa-header-chip">
+                        <span className="cpa-header-chip-label">Đang hiển thị</span>
+                        <strong>{filteredCustomers.length}</strong>
+                    </div>
+                    <div className="cpa-header-chip cpa-header-chip-vip">
+                        <span className="cpa-header-chip-label">VIP</span>
+                        <strong>{vipCustomers}</strong>
+                    </div>
+                    <div className="cpa-header-chip cpa-header-chip-success">
+                        <span className="cpa-header-chip-label">Đang hoạt động</span>
+                        <strong>{activeCustomers}</strong>
+                    </div>
+                </div>
             </div>
 
             {messageState.text && <div className={`cpa-alert cpa-alert-${messageState.type}`}>{messageState.text}</div>}
@@ -210,22 +258,48 @@ function CustomerPointsAdjustment() {
                     <div className="cpa-search-box">
                         <LuSearch size={18} />
                         <input type="text" placeholder="Tìm..." value={searchInput} onChange={(e) => setSearchInput(e.target.value)} className="cpa-search-input" />
+                        {searchInput && (
+                            <button
+                                type="button"
+                                className="cpa-search-clear"
+                                onClick={() => setSearchInput('')}
+                                title="Xóa tìm kiếm"
+                            >
+                                Xóa
+                            </button>
+                        )}
                     </div>
                     <div className="cpa-customer-list">
-                        {filteredCustomers.map((customer) => (
-                            <div key={customer.id} className={`cpa-customer-item ${selectedCustomer?.id === customer.id ? 'active' : ''}`} onClick={() => handleSelectCustomer(customer)}>
-                                <div className="cpa-customer-avatar">{(customer.fullName || '?')[0]}</div>
-                                <div className="cpa-customer-info">
-                                    <div className="cpa-customer-header">
-                                        <div className="cpa-customer-name">{customer.fullName}</div>
-                                        {customer.loyalty?.tier && (
-                                            <LuCrown size={18} color={getTierColor(customer.loyalty.tier)} className="cpa-tier-icon" />
-                                        )}
+                        {filteredCustomers.length > 0 ? (
+                            filteredCustomers.map((customer) => (
+                                <button
+                                    key={customer.id}
+                                    type="button"
+                                    className={`cpa-customer-item ${selectedCustomer?.id === customer.id ? 'active' : ''}`}
+                                    onClick={() => handleSelectCustomer(customer)}
+                                >
+                                    <div className="cpa-customer-avatar">{(customer.fullName || '?')[0]}</div>
+                                    <div className="cpa-customer-info">
+                                        <div className="cpa-customer-header">
+                                            <div className="cpa-customer-name">{customer.fullName}</div>
+                                            {customer.loyalty?.tier && (
+                                                <LuCrown size={18} color={getTierColor(customer.loyalty.tier)} className="cpa-tier-icon" />
+                                            )}
+                                        </div>
+                                        <div className="cpa-customer-email">{customer.email}</div>
+                                        <div className="cpa-customer-meta-row">
+                                            <span className={`cpa-customer-tier-badge ${customer.loyalty?.tier ? customer.loyalty.tier.toLowerCase() : 'none'}`}>
+                                                {customer.loyalty?.tierDisplayName || customer.loyalty?.tier || 'No Tier'}
+                                            </span>
+                                            <span className="cpa-customer-meta-dot">•</span>
+                                            <span className="cpa-customer-meta-text">{customer.phone || 'Chưa có SĐT'}</span>
+                                        </div>
                                     </div>
-                                    <div className="cpa-customer-email">{customer.email}</div>
-                                </div>
-                            </div>
-                        ))}
+                                </button>
+                            ))
+                        ) : (
+                            <div className="cpa-list-empty">Không tìm thấy khách hàng phù hợp</div>
+                        )}
                     </div>
                 </div>
 
@@ -328,8 +402,14 @@ function CustomerPointsAdjustment() {
                         </form>
                     ) : (
                         <div className="cpa-empty-state">
-                            <div style={{ fontSize: '48px', marginBottom: '16px' }}></div>
-                            <h3>Chọn khách hàng</h3>
+                            <div className="cpa-empty-icon-wrap"><LuCrown size={34} /></div>
+                            <h3>Chọn khách hàng để bắt đầu</h3>
+                            <p>Xem hạng thành viên, lịch sử điểm và thực hiện điều chỉnh an toàn theo từng giao dịch.</p>
+                            <ul className="cpa-empty-checklist">
+                                <li>Chọn khách hàng từ danh sách bên trái</li>
+                                <li>Kiểm tra tier và điểm hiện tại</li>
+                                <li>Nhập lý do tối thiểu 10 ký tự trước khi xác nhận</li>
+                            </ul>
                         </div>
                     )}
                 </div>

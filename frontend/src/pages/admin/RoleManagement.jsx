@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import {
   getAllRoles,
   getRoleById,
@@ -19,6 +19,9 @@ function RoleManagement() {
 
   const [selectedRole, setSelectedRole] = useState(null)
   const [rolePermIds, setRolePermIds] = useState([])
+  const [originalRolePermIds, setOriginalRolePermIds] = useState([])
+  const [permSearch, setPermSearch] = useState('')
+  const [permFilter, setPermFilter] = useState('all')
   const [saving, setSaving] = useState(false)
 
   const [showCreateRole, setShowCreateRole] = useState(false)
@@ -38,8 +41,37 @@ function RoleManagement() {
   const [editingPerm, setEditingPerm] = useState(false)
 
   const [openMenuPermId, setOpenMenuPermId] = useState(null)
+  const [openRoleMenu, setOpenRoleMenu] = useState(false)
 
   const selectedRoleId = selectedRole?.id || null
+
+  const sortedCurrentPermIds = useMemo(
+    () => [...rolePermIds].sort((a, b) => a - b),
+    [rolePermIds]
+  )
+
+  const sortedOriginalPermIds = useMemo(
+    () => [...originalRolePermIds].sort((a, b) => a - b),
+    [originalRolePermIds]
+  )
+
+  const hasUnsavedChanges = useMemo(() => {
+    if (sortedCurrentPermIds.length !== sortedOriginalPermIds.length) return true
+    return sortedCurrentPermIds.some((id, idx) => id !== sortedOriginalPermIds[idx])
+  }, [sortedCurrentPermIds, sortedOriginalPermIds])
+
+  const permissionGroupLabel = useCallback((permName = '') => {
+    if (permName.startsWith('PERMISSION_')) return 'Core'
+    if (permName.includes(':')) {
+      const prefix = permName.split(':')[0] || 'other'
+      return prefix.toUpperCase()
+    }
+    if (permName.includes('_')) {
+      const prefix = permName.split('_')[0] || 'other'
+      return prefix.toUpperCase()
+    }
+    return 'OTHER'
+  }, [])
 
   const handleSelectRole = useCallback(async (role) => {
     if (!role?.id) {
@@ -50,7 +82,11 @@ function RoleManagement() {
     try {
       const detail = await getRoleById(role.id)
       setSelectedRole(detail)
-      setRolePermIds((detail.permissions || []).map((p) => p.id))
+      const selectedPermIds = (detail.permissions || []).map((p) => p.id)
+      setRolePermIds(selectedPermIds)
+      setOriginalRolePermIds(selectedPermIds)
+      setPermSearch('')
+      setPermFilter('all')
       setMsg((prev) => (prev.type === 'danger' ? { text: '', type: '' } : prev))
     } catch (err) {
       const backendMsg = err.response?.data?.message || err.response?.data?.error
@@ -107,6 +143,59 @@ function RoleManagement() {
     ))
   }
 
+  const handleBulkGroup = (groupName, checked) => {
+    const idsInGroup = permissions
+      .filter((p) => permissionGroupLabel(p.name) === groupName)
+      .map((p) => p.id)
+
+    if (!idsInGroup.length) return
+
+    setRolePermIds((prev) => {
+      const next = new Set(prev)
+      idsInGroup.forEach((id) => {
+        if (checked) next.add(id)
+        else next.delete(id)
+      })
+      return [...next]
+    })
+  }
+
+  const filteredPermissions = useMemo(() => {
+    const keyword = permSearch.trim().toLowerCase()
+
+    return permissions.filter((p) => {
+      const isEnabled = rolePermIds.includes(p.id)
+
+      if (permFilter === 'enabled' && !isEnabled) return false
+      if (permFilter === 'disabled' && isEnabled) return false
+      if (permFilter === 'changed') {
+        const wasEnabled = originalRolePermIds.includes(p.id)
+        if (wasEnabled === isEnabled) return false
+      }
+
+      if (!keyword) return true
+
+      return (
+        p.name?.toLowerCase().includes(keyword) ||
+        p.description?.toLowerCase().includes(keyword)
+      )
+    })
+  }, [permissions, rolePermIds, originalRolePermIds, permSearch, permFilter])
+
+  const groupedPermissions = useMemo(() => {
+    return filteredPermissions.reduce((acc, p) => {
+      const key = permissionGroupLabel(p.name)
+      if (!acc[key]) acc[key] = []
+      acc[key].push(p)
+      return acc
+    }, {})
+  }, [filteredPermissions, permissionGroupLabel])
+
+  const permissionGroups = useMemo(
+    () => Object.entries(groupedPermissions).sort((a, b) => a[0].localeCompare(b[0])),
+    [groupedPermissions]
+  )
+
   const handleSavePermissions = async () => {
     if (!selectedRole) return
 
@@ -115,6 +204,7 @@ function RoleManagement() {
       const updated = await assignPermissionsToRole(selectedRole.id, rolePermIds)
       setSelectedRole(updated)
       setRoles((prev) => prev.map((r) => (r.id === updated.id ? updated : r)))
+      setOriginalRolePermIds((updated.permissions || []).map((p) => p.id))
       setMsg({ text: `Cap nhat permission cho ${selectedRole.name} thanh cong!`, type: 'success' })
     } catch (err) {
       setMsg({ text: err.response?.data?.message || 'Luu that bai.', type: 'danger' })
@@ -257,116 +347,223 @@ function RoleManagement() {
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: '340px 1fr', gap: '1.5rem', alignItems: 'start' }}>
-        <div className="cf-card">
-          <div className="cf-card-header">
-            <h6>Roles</h6>
-            <button className="cf-btn primary sm" onClick={() => setShowCreateRole(true)}>+ Tao Role</button>
-          </div>
-
-          {roles.length === 0 ? (
-            <div className="cf-card-body" style={{ textAlign: 'center', color: 'var(--cf-text-muted)' }}>Chua co role nao.</div>
-          ) : (
-            roles.map((r) => (
-              <div
-                key={r.id}
-                className={`cf-list-item ${selectedRole?.id === r.id ? 'active' : ''}`}
-                onClick={() => handleSelectRole(r)}
-              >
-                <div>
-                  <div style={{ fontWeight: 600, fontSize: '0.9rem' }}>{r.name}</div>
-                  {r.description && <div style={{ fontSize: '0.8rem', color: 'var(--cf-text-muted)' }}>{r.description}</div>}
-                </div>
-                <span className="cf-badge role">{r.permissions?.length || 0}</span>
-              </div>
-            ))
-          )}
-        </div>
-
-        <div className="cf-card">
+      <div className="cf-card rm-permissions-card rm-fullscreen-card">
           {selectedRole ? (
             <>
               <div className="cf-card-header">
                 <div>
                   <span style={{ fontWeight: 600 }}>Permissions cho: </span>
                   <span className="cf-badge role">{selectedRole.name}</span>
+                  {hasUnsavedChanges && <span className="rm-unsaved-chip">Unsaved</span>}
                 </div>
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
-                  <button className="cf-btn outline sm" onClick={openEditRole}>Sua Role</button>
-                  <button className="cf-btn danger sm" onClick={handleDeleteRole}>Xoa Role</button>
+                <div className="rm-header-actions">
+                  <select
+                    className="cf-select rm-role-select"
+                    value={selectedRole.id}
+                    onChange={(e) => {
+                      const nextRole = roles.find((r) => String(r.id) === e.target.value)
+                      if (nextRole) handleSelectRole(nextRole)
+                    }}
+                  >
+                    {roles.map((r) => (
+                      <option key={r.id} value={r.id}>{r.name}</option>
+                    ))}
+                  </select>
+
+                  <div style={{ position: 'relative' }}>
+                    <button
+                      className="rm-role-menu-btn"
+                      title="Tuy chon role"
+                      onClick={() => setOpenRoleMenu((prev) => !prev)}
+                    >
+                      <i className="bi bi-three-dots-vertical" />
+                    </button>
+                    {openRoleMenu && (
+                      <>
+                        <div className="rm-role-menu-overlay" onClick={() => setOpenRoleMenu(false)} />
+                        <div className="rm-role-menu-dropdown">
+                          <button
+                            className="rm-role-menu-item"
+                            onClick={() => {
+                              setOpenRoleMenu(false)
+                              setShowCreateRole(true)
+                            }}
+                          >
+                            <i className="bi bi-plus-circle" /> Tao Role
+                          </button>
+                          <button
+                            className="rm-role-menu-item"
+                            disabled={!selectedRole}
+                            onClick={() => {
+                              setOpenRoleMenu(false)
+                              openEditRole()
+                            }}
+                          >
+                            <i className="bi bi-pencil" /> Sua Role
+                          </button>
+                          <button
+                            className="rm-role-menu-item danger"
+                            disabled={!selectedRole}
+                            onClick={() => {
+                              setOpenRoleMenu(false)
+                              handleDeleteRole()
+                            }}
+                          >
+                            <i className="bi bi-trash" /> Xoa Role
+                          </button>
+                        </div>
+                      </>
+                    )}
+                  </div>
                 </div>
               </div>
-              <div className="cf-card-body">
+              <div className="cf-card-body rm-perm-body">
                 {permissions.length === 0 ? (
                   <p style={{ color: 'var(--cf-text-muted)' }}>Chua co permission nao trong he thong.</p>
                 ) : (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '0.75rem' }}>
+                  <>
+                    <div className="rm-toolbar">
+                      <input
+                        className="cf-input"
+                        placeholder="Tim permission..."
+                        value={permSearch}
+                        onChange={(e) => setPermSearch(e.target.value)}
+                      />
+                      <div className="rm-filter-row">
+                        <button className={`cf-btn outline sm ${permFilter === 'all' ? 'rm-filter-active' : ''}`} onClick={() => setPermFilter('all')}>All</button>
+                        <button className={`cf-btn outline sm ${permFilter === 'enabled' ? 'rm-filter-active' : ''}`} onClick={() => setPermFilter('enabled')}>Enabled</button>
+                        <button className={`cf-btn outline sm ${permFilter === 'disabled' ? 'rm-filter-active' : ''}`} onClick={() => setPermFilter('disabled')}>Disabled</button>
+                        <button className={`cf-btn outline sm ${permFilter === 'changed' ? 'rm-filter-active' : ''}`} onClick={() => setPermFilter('changed')}>Changed</button>
+                      </div>
+                    </div>
+
                     {openMenuPermId && (
                       <div
                         style={{ position: 'fixed', inset: 0, zIndex: 99 }}
                         onClick={() => setOpenMenuPermId(null)}
                       />
                     )}
-                    {permissions.map((p) => (
-                      <div key={p.id} style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 0.75rem', background: rolePermIds.includes(p.id) ? 'rgba(125,77,39,0.06)' : 'transparent', borderRadius: '8px', border: '1px solid #f0e8e0' }}>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1, cursor: 'pointer', margin: 0 }}>
-                          <span className="cf-switch">
-                            <input type="checkbox" checked={rolePermIds.includes(p.id)} onChange={() => togglePerm(p.id)} />
-                            <span className="cf-switch-slider" />
-                          </span>
-                          <div>
-                            <div style={{ fontWeight: 600, fontSize: '0.85rem' }}>{p.name}</div>
-                            {p.description && <div style={{ fontSize: '0.75rem', color: 'var(--cf-text-muted)' }}>{p.description}</div>}
-                          </div>
-                        </label>
-                        <div style={{ position: 'relative', flexShrink: 0 }}>
-                          <button
-                            title="Tuy chon"
-                            onClick={() => setOpenMenuPermId(openMenuPermId === p.id ? null : p.id)}
-                            style={{ background: 'none', border: 'none', borderRadius: '4px', width: '24px', height: '24px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--cf-text-muted)', fontSize: '16px', padding: 0, lineHeight: 1 }}
-                          ><i className="bi bi-three-dots-vertical" /></button>
-                          {openMenuPermId === p.id && (
-                            <div style={{ position: 'absolute', top: '28px', right: 0, background: '#fff', border: '1px solid #e8ddd4', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.12)', zIndex: 100, minWidth: '130px', overflow: 'hidden' }}>
-                              <button
-                                onClick={() => { setOpenMenuPermId(null); openEditPerm(p) }}
-                                style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%', padding: '0.5rem 0.75rem', background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.82rem', color: 'var(--cf-text)', textAlign: 'left' }}
-                                onMouseEnter={(e) => e.currentTarget.style.background = '#fdf6f0'}
-                                onMouseLeave={(e) => e.currentTarget.style.background = 'none'}
-                              >
-                                <i className="bi bi-pencil" style={{ fontSize: '12px' }} /> Chinh sua
-                              </button>
-                              <div style={{ height: '1px', background: '#f0e8e0' }} />
-                              <button
-                                onClick={() => { setOpenMenuPermId(null); handleDeletePerm(p) }}
-                                style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%', padding: '0.5rem 0.75rem', background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.82rem', color: '#c0392b', textAlign: 'left' }}
-                                onMouseEnter={(e) => e.currentTarget.style.background = '#fff5f5'}
-                                onMouseLeave={(e) => e.currentTarget.style.background = 'none'}
-                              >
-                                <i className="bi bi-trash" style={{ fontSize: '12px' }} /> Xoa
-                              </button>
-                            </div>
-                          )}
+                    {permissionGroups.length === 0 && (
+                      <div className="rm-empty-state">
+                        <div className="rm-empty-state-icon"><i className="bi bi-funnel" /></div>
+                        <div className="rm-empty-state-title">Khong co permission phu hop</div>
+                        <div className="rm-empty-state-text">
+                          Thu doi bo loc hoac tim kiem de hien thi du lieu phu hop cho role nay.
                         </div>
+                        <button
+                          className="cf-btn outline sm rm-empty-reset-btn"
+                          onClick={() => {
+                            setPermFilter('all')
+                            setPermSearch('')
+                          }}
+                        >
+                          Reset bo loc
+                        </button>
                       </div>
-                    ))}
-                  </div>
-                )}
+                    )}
 
-                <div style={{ borderTop: '1px solid var(--cf-border)', marginTop: '1.25rem', paddingTop: '1rem', display: 'flex', gap: '0.75rem' }}>
-                  <button className="cf-btn primary" disabled={saving} onClick={handleSavePermissions}>
+                    {permissionGroups.map(([groupName, list]) => {
+                      const enabledCount = list.filter((p) => rolePermIds.includes(p.id)).length
+                      const groupState = enabledCount === 0
+                        ? 'off'
+                        : enabledCount === list.length
+                          ? 'on'
+                          : 'partial'
+
+                      return (
+                        <div key={groupName} className="rm-group-wrap">
+                          <div className="rm-group-header">
+                            <div>
+                              <strong>{groupName}</strong>
+                              <span>{enabledCount}/{list.length} dang bat</span>
+                            </div>
+                            <div className={`rm-group-control ${groupState}`}>
+                              <button
+                                type="button"
+                                className={`rm-group-action on ${groupState === 'on' ? 'active' : ''}`}
+                                onClick={() => handleBulkGroup(groupName, true)}
+                              >
+                                Bật nhóm
+                              </button>
+                              <button
+                                type="button"
+                                className={`rm-group-action off ${groupState === 'off' ? 'active' : ''}`}
+                                onClick={() => handleBulkGroup(groupName, false)}
+                              >
+                                Tắt nhóm
+                              </button>
+                              {groupState === 'partial' && <span className="rm-group-state-pill">Một phần</span>}
+                            </div>
+                          </div>
+
+                          <div className="rm-perm-grid">
+                            {list.map((p) => (
+                              <div key={p.id} style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 0.75rem', background: rolePermIds.includes(p.id) ? 'rgba(125,77,39,0.06)' : 'transparent', borderRadius: '8px', border: '1px solid #f0e8e0' }}>
+                                <label style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: 1, cursor: 'pointer', margin: 0 }}>
+                                  <span className="cf-switch">
+                                    <input type="checkbox" checked={rolePermIds.includes(p.id)} onChange={() => togglePerm(p.id)} />
+                                    <span className="cf-switch-slider" />
+                                  </span>
+                                  <div>
+                                    <div style={{ fontWeight: 600, fontSize: '0.85rem' }}>{p.name}</div>
+                                    {p.description && <div style={{ fontSize: '0.75rem', color: 'var(--cf-text-muted)' }}>{p.description}</div>}
+                                  </div>
+                                </label>
+                                <div style={{ position: 'relative', flexShrink: 0 }}>
+                                  <button
+                                    title="Tuy chon"
+                                    onClick={() => setOpenMenuPermId(openMenuPermId === p.id ? null : p.id)}
+                                    style={{ background: 'none', border: 'none', borderRadius: '4px', width: '24px', height: '24px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--cf-text-muted)', fontSize: '16px', padding: 0, lineHeight: 1 }}
+                                  ><i className="bi bi-three-dots-vertical" /></button>
+                                  {openMenuPermId === p.id && (
+                                    <div style={{ position: 'absolute', top: '28px', right: 0, background: '#fff', border: '1px solid #e8ddd4', borderRadius: '8px', boxShadow: '0 4px 12px rgba(0,0,0,0.12)', zIndex: 100, minWidth: '130px', overflow: 'hidden' }}>
+                                      <button
+                                        onClick={() => { setOpenMenuPermId(null); openEditPerm(p) }}
+                                        style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%', padding: '0.5rem 0.75rem', background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.82rem', color: 'var(--cf-text)', textAlign: 'left' }}
+                                        onMouseEnter={(e) => e.currentTarget.style.background = '#fdf6f0'}
+                                        onMouseLeave={(e) => e.currentTarget.style.background = 'none'}
+                                      >
+                                        <i className="bi bi-pencil" style={{ fontSize: '12px' }} /> Chinh sua
+                                      </button>
+                                      <div style={{ height: '1px', background: '#f0e8e0' }} />
+                                      <button
+                                        onClick={() => { setOpenMenuPermId(null); handleDeletePerm(p) }}
+                                        style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', width: '100%', padding: '0.5rem 0.75rem', background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.82rem', color: '#c0392b', textAlign: 'left' }}
+                                        onMouseEnter={(e) => e.currentTarget.style.background = '#fff5f5'}
+                                        onMouseLeave={(e) => e.currentTarget.style.background = 'none'}
+                                      >
+                                        <i className="bi bi-trash" style={{ fontSize: '12px' }} /> Xoa
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </>
+                )}
+              </div>
+              <div className="rm-sticky-savebar">
+                <div className="rm-save-left-actions">
+                  <button className="cf-btn outline" onClick={() => setShowCreatePerm(true)}>+ Tao Permission moi</button>
+                </div>
+                <div className="rm-save-right-actions">
+                  <button className="cf-btn outline" onClick={() => setRolePermIds(originalRolePermIds)} disabled={!hasUnsavedChanges || saving}>Hoan tac</button>
+                  <button className="cf-btn primary" disabled={saving || !hasUnsavedChanges} onClick={handleSavePermissions}>
                     {saving ? 'Dang luu...' : 'Luu thay doi'}
                   </button>
-                  <button className="cf-btn outline" onClick={() => setShowCreatePerm(true)}>+ Tao Permission moi</button>
                 </div>
               </div>
             </>
           ) : (
             <div className="cf-card-body" style={{ textAlign: 'center', color: 'var(--cf-text-muted)', padding: '3rem 1.5rem' }}>
-              <p style={{ marginBottom: '1rem' }}>Chon mot Role ben trai de quan ly permissions.</p>
-              <button className="cf-btn outline" onClick={() => setShowCreatePerm(true)}>+ Tao Permission moi</button>
+              <p style={{ marginBottom: '1rem' }}>Chua co role nao de gan permission.</p>
+              <button className="cf-btn primary" onClick={() => setShowCreateRole(true)}>+ Tao Role</button>
             </div>
           )}
-        </div>
       </div>
 
       {showCreateRole && (

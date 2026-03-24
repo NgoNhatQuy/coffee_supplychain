@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { getAuth, clearAuth, getRefreshToken } from '../services/authStorage'
 import { logoutRequest } from '../services/authApi'
-import { LuLayoutDashboard, LuUsers, LuShieldCheck, LuSettings, LuLogOut, LuBell, LuMenu, LuCoffee, LuClipboardList, LuMedal, LuStar } from 'react-icons/lu'
+import { LuLayoutDashboard, LuUsers, LuShieldCheck, LuSettings, LuLogOut, LuBell, LuMenu, LuCoffee, LuClipboardList, LuMedal, LuStar, LuChevronsLeft, LuChevronsRight } from 'react-icons/lu'
 import 'bootstrap-icons/font/bootstrap-icons.css'
 
 function AdminLayout({ children, title }) {
@@ -10,6 +10,7 @@ function AdminLayout({ children, title }) {
   const navigate = useNavigate()
   const auth = getAuth()
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [isSidebarCompact, setIsSidebarCompact] = useState(() => localStorage.getItem('cf-sidebar-compact') === 'true')
 
   const user = auth?.user || {}
   const roles = user.roles || []
@@ -30,21 +31,42 @@ function AdminLayout({ children, title }) {
   const isActive = (path) => location.pathname === path ? 'active' : ''
 
   const closeSidebar = () => setSidebarOpen(false)
+  const toggleSidebarCompact = () => {
+    setIsSidebarCompact((prev) => {
+      const next = !prev
+      localStorage.setItem('cf-sidebar-compact', String(next))
+      return next
+    })
+  }
+
+  useEffect(() => {
+    setSidebarOpen(false)
+  }, [location.pathname])
+
+  useEffect(() => {
+    if (window.innerWidth <= 991) {
+      document.body.style.overflow = sidebarOpen && !isSidebarCompact ? 'hidden' : ''
+    } else {
+      document.body.style.overflow = ''
+    }
+
+    return () => {
+      document.body.style.overflow = ''
+    }
+  }, [sidebarOpen, isSidebarCompact])
 
   return (
     <div className="admin-layout">
       {/* Mobile overlay */}
-      {sidebarOpen && <div className="sidebar-overlay" onClick={closeSidebar} />}
+      {sidebarOpen && !isSidebarCompact && <div className="sidebar-overlay" onClick={closeSidebar} />}
 
       {/* ── Sidebar ── */}
-      <aside className={`admin-sidebar ${sidebarOpen ? 'open' : ''}`}>
+      <aside className={`admin-sidebar ${sidebarOpen ? 'open' : ''} ${isSidebarCompact ? 'compact' : ''}`}>
         <a href='/' style={{ textDecoration: 'none' }}>
-        <div className="sidebar-brand">
-
-          <div className="sidebar-brand-icon"><LuCoffee size={18} /></div>
-          <span className="sidebar-brand-text">CoffeeFC</span>
-         
-        </div>
+          <div className="sidebar-brand">
+            <div className="sidebar-brand-icon"><LuCoffee size={18} /></div>
+            <span className="sidebar-brand-text">CoffeeFC</span>
+          </div>
         </a>
         <div className="sidebar-profile">
           <div className="sidebar-avatar">{initials}</div>
@@ -61,7 +83,7 @@ function AdminLayout({ children, title }) {
           
           <Link to="/admin/home" className={`sidebar-link ${isActive('/admin/home')}`} onClick={closeSidebar}>
             <span className="sidebar-link-icon"><LuLayoutDashboard size={18} /></span>
-            {isAdmin ? 'Dashboard' : 'Trang chủ'}
+            <span className="sidebar-link-label">{isAdmin ? 'Dashboard' : 'Trang chủ'}</span>
           </Link>
          
           {isBackOffice && (
@@ -73,7 +95,7 @@ function AdminLayout({ children, title }) {
                 onClick={closeSidebar}
               >
                 <span className="sidebar-link-icon"><LuClipboardList size={18} /></span>
-                Lịch sử đơn hàng
+                <span className="sidebar-link-label">Lịch sử đơn hàng</span>
               </Link>
               <Link
                 to="/admin/customers"
@@ -81,7 +103,7 @@ function AdminLayout({ children, title }) {
                 onClick={closeSidebar}
               >
                 <span className="sidebar-link-icon"><LuUsers size={18} /></span>
-                Quản lý khách hàng
+                <span className="sidebar-link-label">Quản lý khách hàng</span>
               </Link>
               <Link
                 to="/admin/customer-points-adjustment"
@@ -89,7 +111,7 @@ function AdminLayout({ children, title }) {
                 onClick={closeSidebar}
               >
                 <span className="sidebar-link-icon"><LuStar size={18} /></span>
-                Quản lý Loyalty
+                <span className="sidebar-link-label">Quản lý Loyalty</span>
               </Link>
             </>
           )}
@@ -99,11 +121,11 @@ function AdminLayout({ children, title }) {
               <div className="sidebar-section-title">Quản trị</div>
               <Link to="/admin/users" className={`sidebar-link ${isActive('/admin/users')}`} onClick={closeSidebar}>
                 <span className="sidebar-link-icon"><LuUsers size={18} /></span>
-                Quản lý User
+                <span className="sidebar-link-label">Quản lý User</span>
               </Link>
               <Link to="/admin/roles" className={`sidebar-link ${isActive('/admin/roles')}`} onClick={closeSidebar}>
                 <span className="sidebar-link-icon"><LuShieldCheck size={18} /></span>
-                Vai trò & Phân quyền
+                <span className="sidebar-link-label">Vai trò & Phân quyền</span>
               </Link>
             </>
           )}
@@ -111,17 +133,17 @@ function AdminLayout({ children, title }) {
           <div className="sidebar-section-title">Tài khoản</div>
           <Link to="/profile" className={`sidebar-link ${isActive('/profile')}`} onClick={closeSidebar}>
             <span className="sidebar-link-icon"><LuSettings size={18} /></span>
-            Cài đặt tài khoản
+            <span className="sidebar-link-label">Cài đặt tài khoản</span>
           </Link>
           {isCustomer && (
             <>
               <Link to="/my-orders" className={`sidebar-link ${isActive('/my-orders')}`} onClick={closeSidebar}>
                 <span className="sidebar-link-icon"><LuClipboardList size={18} /></span>
-                Lịch sử đơn hàng
+                <span className="sidebar-link-label">Lịch sử đơn hàng</span>
               </Link>
               <Link to="/my-loyalty" className={`sidebar-link ${isActive('/my-loyalty')}`} onClick={closeSidebar}>
                 <span className="sidebar-link-icon"><LuMedal size={18} /></span>
-                Điểm loyalty của tôi
+                <span className="sidebar-link-label">Điểm loyalty của tôi</span>
               </Link>
             </>
           )}
@@ -129,17 +151,20 @@ function AdminLayout({ children, title }) {
 
         <div className="sidebar-footer">
           <button className="sidebar-logout-btn" onClick={handleLogout}>
-            <LuLogOut size={16} /> Đăng xuất
+            <LuLogOut size={16} /> <span>Đăng xuất</span>
           </button>
         </div>
       </aside>
 
       {/* ── Main ── */}
-      <div className="admin-main">
+      <div className={`admin-main ${isSidebarCompact ? 'sidebar-compact' : ''}`}>
         <header className="admin-topbar">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
             <button className="sidebar-toggle" onClick={() => setSidebarOpen(!sidebarOpen)}>
               <LuMenu size={22} />
+            </button>
+            <button className="topbar-btn" title={isSidebarCompact ? 'Mở rộng menu' : 'Thu gọn menu'} onClick={toggleSidebarCompact}>
+              {isSidebarCompact ? <LuChevronsRight size={18} /> : <LuChevronsLeft size={18} />}
             </button>
             <h1 className="topbar-title">{title || 'Dashboard'}</h1>
           </div>

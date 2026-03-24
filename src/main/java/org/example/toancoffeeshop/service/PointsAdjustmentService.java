@@ -16,6 +16,9 @@ public interface PointsAdjustmentService {
     // ── Points History ──
     Page<PointsHistoryResponse> getPointsHistory(Long customerId, Pageable pageable);
 
+    // ── Recent Activity Feed (admin dashboard) ──
+    Page<PointsHistoryResponse> getRecentPointsHistory(Pageable pageable);
+
     // ── Customer self points history ──
     Page<PointsHistoryResponse> getMyPointsHistory(String email, Pageable pageable);
 }
