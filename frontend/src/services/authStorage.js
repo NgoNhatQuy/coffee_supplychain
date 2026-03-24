@@ -1,3 +1,10 @@
+// Kiểm tra user có permission nào trong danh sách không
+export function hasPermission(permissions) {
+  const auth = getAuth();
+  if (!auth || !Array.isArray(auth.user?.permissions)) return false;
+  if (!permissions || permissions.length === 0) return true;
+  return permissions.some((p) => auth.user.permissions.includes(p));
+}
 const AUTH_STORAGE_KEY = 'coffeefc_auth'
 
 export function getAuth() {
