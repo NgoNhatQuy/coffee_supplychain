@@ -50,6 +50,7 @@
 
 .ph-table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
 }
@@ -89,24 +90,14 @@
   font-size: 0.85rem;
   color: var(--cf-text-muted);
   white-space: nowrap;
-}
-
-.ph-badge {
-  display: inline-block;
-  padding: 0.4rem 0.7rem;
-  border-radius: 6px;
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-  background: currentColor;
-  background-color: rgba(0, 0, 0, 0.05);
+  width: 170px;
 }
 
 .ph-amount {
   font-size: 1rem;
   font-weight: 700;
   white-space: nowrap;
+  width: 90px;
 }
 
 .ph-amount.positive {
@@ -120,23 +111,18 @@
 .ph-balance {
   font-size: 0.8rem;
   color: var(--cf-text-muted);
+  width: 130px;
 }
 
-.ph-balance-prev,
 .ph-balance-next {
   font-weight: 600;
   color: var(--cf-text);
 }
 
-.ph-balance-arrow {
-  margin: 0 0.3rem;
-  opacity: 0.6;
-}
-
 .ph-reason {
   font-size: 0.85rem;
   color: var(--cf-text-muted);
-  max-width: 200px;
+  max-width: 320px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -146,6 +132,7 @@
   font-size: 0.8rem;
   color: var(--cf-text-muted);
   white-space: nowrap;
+  width: 170px;
 }
 
 /* Pagination */

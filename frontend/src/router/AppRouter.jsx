@@ -23,7 +23,7 @@ function AppRouter() {
       <Route
         path="/admin/home"
         element={
-          <AdminRoute>
+          <AdminRoute allowedRoles={['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF']}>
             <AdminLayout title="Dashboard">
               <Home />
             </AdminLayout>

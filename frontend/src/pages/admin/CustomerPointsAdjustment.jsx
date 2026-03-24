@@ -2,20 +2,18 @@ import { useState, useEffect, useCallback } from 'react'
 import { searchRoleUsers } from '../../services/customerApi'
 import { getCustomerLoyalty } from '../../services/customerApi'
 import { pointsAdjustmentApi } from '../../services/loyaltyApi'
-import { LuSearch, LuSend, LuHistory, LuCrown, LuStar } from 'react-icons/lu'
+import { LuSearch, LuSend, LuHistory, LuCrown } from 'react-icons/lu'
 import './CustomerPointsAdjustment.css'
 
 function CustomerPointsAdjustment() {
     const [customers, setCustomers] = useState([])
     const [loading, setLoading] = useState(true)
-    const [error, setError] = useState(null)
     const [messageState, setMessageState] = useState({ text: '', type: '' })
     const [searchInput, setSearchInput] = useState('')
     const [selectedCustomer, setSelectedCustomer] = useState(null)
     const [currentPoints, setCurrentPoints] = useState(0)
     const [loyaltyInfo, setLoyaltyInfo] = useState(null)
     const [pointsHistory, setPointsHistory] = useState([])
-    const [historyLoading, setHistoryLoading] = useState(false)
     const [adjustmentType, setAdjustmentType] = useState('ADD')
     const [adjustmentAmount, setAdjustmentAmount] = useState('')
     const [reason, setReason] = useState('')
@@ -24,12 +22,11 @@ function CustomerPointsAdjustment() {
     const loadCustomers = useCallback(async () => {
         try {
             setLoading(true)
-            setError(null)
             // Only load customers with ROLE_USER (not admin/manager/staff)
             const data = await searchRoleUsers({ page: 0, size: 100 })
             setCustomers(data.content || [])
         } catch (err) {
-            setError(err.message || 'Không thể tải danh sách')
+            setMessageState({ text: err.message || 'Không thể tải danh sách', type: 'danger' })
         } finally {
             setLoading(false)
         }
@@ -52,12 +49,11 @@ function CustomerPointsAdjustment() {
         setPointsHistory([])
         
         try {
-            setHistoryLoading(true)
             try {
                 const loyalty = await getCustomerLoyalty(customer.id)
                 setLoyaltyInfo(loyalty)
                 setCurrentPoints(loyalty.points || 0)
-            } catch (loyaltyErr) {
+            } catch {
                 // Customer doesn't have loyalty account (admin/manager/staff)
                 setMessageState({ 
                     text: `⚠️ Tài khoản "${customer.fullName}" không phải khách hàng thường`, 
@@ -83,8 +79,6 @@ function CustomerPointsAdjustment() {
                 text: 'Không thể tải thông tin: ' + (err.response?.data?.message || err.message), 
                 type: 'danger' 
             })
-        } finally {
-            setHistoryLoading(false)
         }
     }, [])
 
@@ -145,7 +139,7 @@ function CustomerPointsAdjustment() {
                 // Use warning (red) for deduction, success (green) for addition
                 const messageType = adjustmentType === 'ADD' ? 'success' : 'warning'
                 setMessageState({ text: message, type: messageType })
-            } catch (loyaltyErr) {
+            } catch {
                 // Ignore error if loyalty account doesn't exist
                 console.warn('Could not load loyalty info after adjustment')
                 setMessageState({ text: 'Cập nhật thành công', type: 'success' })

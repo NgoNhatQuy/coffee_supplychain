@@ -552,6 +552,8 @@ public class CustomerServiceImpl implements CustomerService {
                 : 0; // đã đạt tier cao nhất
 
         return LoyaltyResponse.builder()
+            .loyaltyId(la.getId())
+            .customerId(la.getCustomer() != null ? la.getCustomer().getId() : null)
                 .points(la.getPoints())
                 .tier(tier)
                 .tierDisplayName(tier.getDisplayName())

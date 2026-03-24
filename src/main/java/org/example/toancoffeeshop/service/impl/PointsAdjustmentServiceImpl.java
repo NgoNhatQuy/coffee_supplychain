@@ -119,6 +119,15 @@ public class PointsAdjustmentServiceImpl implements PointsAdjustmentService {
         );
     }
 
+        @Override
+        public Page<PointsHistoryResponse> getMyPointsHistory(String email, Pageable pageable) {
+                Long customerId = customerRepository.findByEmailIgnoreCase(email)
+                                .orElseThrow(() -> new ResourceNotFoundException("Customer", "email", email))
+                                .getId();
+
+                return getPointsHistory(customerId, pageable);
+        }
+
     private PointsHistoryResponse mapToResponse(PointsHistory history) {
         return PointsHistoryResponse.builder()
                 .id(history.getId())

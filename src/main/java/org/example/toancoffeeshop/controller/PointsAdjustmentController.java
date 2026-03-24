@@ -86,4 +86,21 @@ public class PointsAdjustmentController {
                 ApiResponse.success("Lịch sử điều chỉnh điểm", response)
         );
     }
+
+    /**
+     * Customer tự xem lịch sử điều chỉnh điểm của chính mình
+     */
+    @GetMapping("/me/loyalty/points/history")
+    @PreAuthorize("hasAnyAuthority('ROLE_CUSTOMER','ROLE_USER')")
+    public ResponseEntity<ApiResponse<Page<PointsHistoryResponse>>> getMyPointsHistory(
+            @PageableDefault(size = 20, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable,
+            Authentication authentication) {
+
+        String email = authentication.getName();
+        Page<PointsHistoryResponse> response = pointsAdjustmentService.getMyPointsHistory(email, pageable);
+
+        return ResponseEntity.ok(
+                ApiResponse.success("Lịch sử điều chỉnh điểm của bạn", response)
+        );
+    }
 }

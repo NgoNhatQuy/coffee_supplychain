@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { pointsAdjustmentApi } from '../services/loyaltyApi'
 import { LuHistory, LuChevronLeft, LuChevronRight } from 'react-icons/lu'
 import './PointsHistory.css'
 
-function PointsHistory({ customerId, limit = null }) {
+function PointsHistory({ customerId, limit = null, useMyHistory = false }) {
     const [history, setHistory] = useState([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState(null)
@@ -11,21 +11,18 @@ function PointsHistory({ customerId, limit = null }) {
     const [pageSize] = useState(limit || 10)
     const [totalPages, setTotalPages] = useState(1)
 
-    useEffect(() => {
-        if (customerId) {
-            loadHistory()
-        }
-    }, [customerId, page])
-
-    const loadHistory = async () => {
-        if (!customerId) return
+    const loadHistory = useCallback(async () => {
+        if (!useMyHistory && !customerId) return
         try {
             setLoading(true)
             setError(null)
-            const response = await pointsAdjustmentApi.getPointsHistory(customerId, {
+            const params = {
                 page,
                 size: pageSize,
-            })
+            }
+            const response = useMyHistory
+                ? await pointsAdjustmentApi.getMyPointsHistory(params)
+                : await pointsAdjustmentApi.getPointsHistory(customerId, params)
             setHistory(response.content || [])
             setTotalPages(response.totalPages || 1)
         } catch (err) {
@@ -34,7 +31,13 @@ function PointsHistory({ customerId, limit = null }) {
         } finally {
             setLoading(false)
         }
-    }
+    }, [customerId, page, pageSize, useMyHistory])
+
+    useEffect(() => {
+        if (useMyHistory || customerId) {
+            loadHistory()
+        }
+    }, [customerId, loadHistory, useMyHistory])
 
     const formatDate = (dateString) => {
         const date = new Date(dateString)
@@ -47,31 +50,7 @@ function PointsHistory({ customerId, limit = null }) {
         })
     }
 
-    const getAdjustmentTypeLabel = (type) => {
-        const labels = {
-            'ADD': 'Cộng',
-            'DEDUCT': 'Trừ',
-            'EARN': 'Kiếm',
-            'REDEEM': 'Đổi',
-            'EXPIRE': 'Hết hạn',
-            'ADJUST': 'Điều chỉnh',
-        }
-        return labels[type] || type
-    }
-
-    const getAdjustmentTypeColor = (type) => {
-        const colors = {
-            'ADD': '#2e7d4f',
-            'EARN': '#2e7d4f',
-            'DEDUCT': '#c0392b',
-            'REDEEM': '#c0392b',
-            'EXPIRE': '#d4a017',
-            'ADJUST': '#2980b9',
-        }
-        return colors[type] || '#8a7c73'
-    }
-
-    if (!customerId) {
+    if (!useMyHistory && !customerId) {
         return (
             <div className="ph-empty">
                 <p>Chưa chọn khách hàng</p>
@@ -113,9 +92,8 @@ function PointsHistory({ customerId, limit = null }) {
                     <thead>
                         <tr>
                             <th>Ngày giờ</th>
-                            <th>Loại</th>
                             <th>Số điểm</th>
-                            <th>Trước/Sau</th>
+                            <th>Điểm hiện tại</th>
                             <th>Lý do</th>
                             <th>Người thực hiện</th>
                         </tr>
@@ -124,21 +102,11 @@ function PointsHistory({ customerId, limit = null }) {
                         {history.map((record) => (
                             <tr key={record.id}>
                                 <td className="ph-date">{formatDate(record.createdAt)}</td>
-                                <td>
-                                    <span
-                                        className="ph-badge"
-                                        style={{ color: getAdjustmentTypeColor(record.adjustmentType) }}
-                                    >
-                                        {getAdjustmentTypeLabel(record.adjustmentType)}
-                                    </span>
-                                </td>
                                 <td className={`ph-amount ${record.adjustmentType === 'ADD' || record.adjustmentType === 'EARN' ? 'positive' : 'negative'}`}>
                                     {record.adjustmentType === 'ADD' || record.adjustmentType === 'EARN' ? '+' : '-'}{record.pointsAmount}
                                 </td>
                                 <td className="ph-balance">
-                                    <span className="ph-balance-prev">{record.previousBalance}</span>
-                                    <span className="ph-balance-arrow">→</span>
-                                    <span className="ph-balance-next">{record.newBalance}</span>
+                                    <span className="ph-balance-next">{record.newBalance ?? '-'}</span>
                                 </td>
                                 <td className="ph-reason">{record.reason || '-'}</td>
                                 <td className="ph-adjusted-by">{record.adjustedBy || '-'}</td>
