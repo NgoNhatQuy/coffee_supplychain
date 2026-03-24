@@ -43,7 +43,7 @@ function AppRouter() {
         path="/my-orders"
         element={
           <AdminRoute
-            allowedRoles={['ROLE_CUSTOMER', 'ROLE_USER']}
+            allowedPermissions={['CUSTOMER:READ']}
             fallbackPath="/admin/customer-orders"
           >
             <AdminLayout title="Lịch sử đơn hàng">
@@ -56,7 +56,7 @@ function AppRouter() {
         path="/my-loyalty"
         element={
           <AdminRoute
-            allowedRoles={['ROLE_CUSTOMER', 'ROLE_USER']}
+            allowedPermissions={['CUSTOMER:READ']}
             fallbackPath="/admin/customer-orders"
           >
             <AdminLayout title="Điểm tích lũy & hạng thành viên">
@@ -88,7 +88,7 @@ function AppRouter() {
       <Route
         path="/admin/customer-orders"
         element={
-          <AdminRoute allowedRoles={['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF']}>
+          <AdminRoute allowedPermissions={['CUSTOMER:READ']}>
             <AdminLayout title="Lịch sử đơn hàng khách hàng">
               <CustomerOrderHistoryManagement />
             </AdminLayout>
@@ -98,7 +98,7 @@ function AppRouter() {
       <Route
         path="/admin/customers"
         element={
-          <AdminRoute allowedRoles={['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF']}>
+          <AdminRoute allowedPermissions={['CUSTOMER:READ']}>
             <AdminLayout title="Quản lý khách hàng">
               <CustomerServiceManagement />
             </AdminLayout>
