@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getMyLoyalty } from '../services/customerApi'
+import PointsHistory from '../components/PointsHistory'
 import { LuBadgePercent, LuCircleDollarSign, LuCrown } from 'react-icons/lu'
 
 const TIER_LABELS = {
-  BRONZE: 'Bronze',
-  SILVER: 'Silver',
-  GOLD: 'Gold',
-  PLATINUM: 'Platinum',
+  BRONZE: 'Đồng',
+  SILVER: 'Bạc',
+  GOLD: 'Vàng',
+  PLATINUM: 'Bạch kim',
 }
 
 const TIER_ORDER = ['BRONZE', 'SILVER', 'GOLD', 'PLATINUM']
@@ -60,7 +61,7 @@ function MyLoyalty() {
         setLoyalty(data)
       } catch (err) {
         if (!active) return
-        setMessage({ text: err.response?.data?.message || 'Không thể tải thông tin loyalty.', type: 'danger' })
+        setMessage({ text: err.response?.data?.message || 'Không thể tải thông tin tích điểm.', type: 'danger' })
       } finally {
         if (active) setLoading(false)
       }
@@ -123,7 +124,7 @@ function MyLoyalty() {
   ]
 
   if (loading) {
-    return <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--cf-text-muted)' }}>Đang tải thông tin loyalty...</div>
+    return <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--cf-text-muted)' }}>Đang tải thông tin tích điểm...</div>
   }
 
   return (
@@ -150,11 +151,11 @@ function MyLoyalty() {
         >
           <div>
             <div style={{ fontSize: '0.78rem', color: 'var(--cf-text-muted)', marginBottom: '0.4rem', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
-              Loyalty Overview
+              Tổng quan hạng thành viên
             </div>
             <h4 style={{ margin: 0, color: 'var(--cf-text)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
               <LuCrown size={20} color={tierTheme.accent} />
-              {tierName} Member
+              Thành viên hạng {tierName}
             </h4>
             <div style={{ marginTop: '0.4rem', color: 'var(--cf-text-muted)', fontSize: '0.9rem' }}>
               {nextTierInfo.nextTierLabel
@@ -205,11 +206,11 @@ function MyLoyalty() {
         </div>
         <div className="cf-card-body" style={{ display: 'grid', gap: '0.85rem' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.84rem', color: 'var(--cf-text-muted)' }}>
-            <span>Hiện tại: {points} pts</span>
+            <span>Hiện tại: {points} điểm</span>
             <span style={{ fontWeight: 600, color: tierTheme.accent }}>
               {nextTierInfo.nextTierLabel
-                ? `${nextTargetPoints} pts — ${nextTierInfo.nextTierLabel}`
-                : '✓ Highest tier'}
+                ? `${nextTargetPoints} điểm — ${nextTierInfo.nextTierLabel}`
+                : '✓ Hạng cao nhất'}
             </span>
           </div>
           <div style={{ height: 10, width: '100%', borderRadius: 999, background: '#eadfd5', overflow: 'hidden' }}>
@@ -238,7 +239,7 @@ function MyLoyalty() {
                 Cần thêm
                 {' '}<strong style={{ color: tierTheme.accent, fontSize: '1rem' }}>{nextTierInfo.pointsToNextTier} điểm</strong>{' '}
                 để lên hạng <strong>{nextTierInfo.nextTierLabel}</strong>
-                {' '}({points}/{nextTargetPoints} pts)
+                {' '}({points}/{nextTargetPoints} điểm)
               </span>
             </div>
           )}
@@ -270,6 +271,15 @@ function MyLoyalty() {
               )
             })}
           </div>
+        </div>
+      </div>
+
+      <div className="cf-card">
+        <div className="cf-card-header">
+          <h5>Lịch sử điều chỉnh điểm</h5>
+        </div>
+        <div className="cf-card-body">
+          <PointsHistory useMyHistory limit={10} />
         </div>
       </div>
     </div>

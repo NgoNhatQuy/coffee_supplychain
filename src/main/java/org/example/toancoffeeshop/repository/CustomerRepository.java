@@ -59,6 +59,47 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
     );
 
     // ======================================================
+    // SEARCH ROLE_USER CUSTOMERS ONLY
+    // ======================================================
+    
+    @Query("""
+        SELECT DISTINCT c
+        FROM Customer c
+        LEFT JOIN c.loyaltyAccount la
+        LEFT JOIN c.segments s
+        LEFT JOIN c.user u
+        LEFT JOIN u.roles r
+        WHERE c.isActive = true
+        AND u IS NOT NULL
+        AND r.name = 'ROLE_USER'
+        
+        AND (:keyword IS NULL OR
+             LOWER(c.fullName) LIKE LOWER(CONCAT('%', :keyword, '%')) OR
+             LOWER(c.email) LIKE LOWER(CONCAT('%', :keyword, '%')) OR
+             c.phone LIKE CONCAT('%', :keyword, '%'))
+        
+        AND (
+              (:tier IS NULL AND :withoutTier = false)
+              OR la.tier = :tier
+              OR (:withoutTier = true AND la IS NULL)
+            )
+        
+        AND (
+              (:segmentId IS NULL AND :withoutSegment = false)
+              OR s.id = :segmentId
+              OR (:withoutSegment = true AND c.segments IS EMPTY)
+            )
+        """)
+    Page<Customer> searchRoleUsers(
+            @Param("keyword") String keyword,
+            @Param("tier") LoyaltyTier tier,
+            @Param("segmentId") Long segmentId,
+            @Param("withoutTier") boolean withoutTier,
+            @Param("withoutSegment") boolean withoutSegment,
+            Pageable pageable
+    );
+
+    // ======================================================
     // AUTO SEGMENT SUPPORT
     // ======================================================
 

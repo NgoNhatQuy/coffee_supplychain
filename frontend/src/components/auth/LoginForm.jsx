@@ -58,7 +58,17 @@ function LoginForm({ onSuccess, onError, onClearFeedback, onForgotPassword }) {
                 rememberMe,
             )
             onSuccess('Đăng nhập thành công.')
-            navigate('/')
+            
+            const roles = userData.roles || []
+            const isBackOffice = roles.some((role) =>
+                ['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF'].includes(role)
+            )
+            
+            if (isBackOffice) {
+                navigate('/admin/home')
+            } else {
+                navigate('/')
+            }
         } catch (error) {
             const errorMessage = error instanceof Error ? error.message : 'Có lỗi xảy ra, vui lòng thử lại.'
             onError(errorMessage)

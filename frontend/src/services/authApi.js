@@ -51,7 +51,8 @@ export const logoutRequest = async (refreshToken) => {
   try {
     if (!refreshToken) return
     await api.post('/api/auth/logout', { refreshToken })
-  } catch {
+  } catch (error) {
+    return { ignored: true, message: extractError(error) }
   }
 }
 
@@ -120,3 +121,4 @@ export const resetPasswordRequest = async ({ token, newPassword, confirmPassword
     throw new Error(extractError(error))
   }
 }
+

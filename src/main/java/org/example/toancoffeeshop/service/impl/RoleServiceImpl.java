@@ -17,6 +17,9 @@ import org.example.toancoffeeshop.repository.PermissionRepository;
 import org.example.toancoffeeshop.repository.RoleRepository;
 import org.example.toancoffeeshop.repository.UserRepository;
 import org.example.toancoffeeshop.service.RoleService;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -198,6 +201,20 @@ public class RoleServiceImpl implements RoleService {
     @Transactional
     public UserResponse lockUser(Long userId) {
         User user = findUserById(userId);
+
+        User actor = getCurrentAuthenticatedUser();
+        boolean isAdminActor = hasRole(actor, "ROLE_ADMIN");
+        boolean isManagerActor = hasRole(actor, "ROLE_MANAGER");
+
+        if (isManagerActor && !isAdminActor) {
+            if (actor.getId().equals(user.getId())) {
+                throw new AccessDeniedException("Manager không thể tự khóa chính mình");
+            }
+            if (hasRole(user, "ROLE_ADMIN") || hasRole(user, "ROLE_MANAGER")) {
+                throw new AccessDeniedException("Manager chỉ được khóa tài khoản user dưới quyền");
+            }
+        }
+
         if (!user.getIsActive()) {
             throw new BadRequestException("Tài khoản đã bị khóa rồi");
         }
@@ -222,7 +239,19 @@ public class RoleServiceImpl implements RoleService {
 
     @Override
     public List<UserResponse> getAllUsers() {
+        User actor = getCurrentAuthenticatedUser();
+        boolean isAdminActor = hasRole(actor, "ROLE_ADMIN");
+        boolean isManagerActor = hasRole(actor, "ROLE_MANAGER");
+
         return userRepository.findAll().stream()
+                .filter(user -> {
+                    if (isManagerActor && !isAdminActor) {
+                        return !hasRole(user, "ROLE_ADMIN")
+                                && !hasRole(user, "ROLE_MANAGER")
+                                && !actor.getId().equals(user.getId());
+                    }
+                    return true;
+                })
                 .map(authService::toUserResponse).collect(Collectors.toList());
     }
 
@@ -243,6 +272,20 @@ public class RoleServiceImpl implements RoleService {
     private User findUserById(Long id) {
         return userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User", "id", id));
+    }
+
+    private User getCurrentAuthenticatedUser() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || authentication.getName() == null) {
+            throw new AccessDeniedException("Không xác định được người dùng hiện tại");
+        }
+        return userRepository.findByEmailIgnoreCase(authentication.getName())
+                .orElseThrow(() -> new ResourceNotFoundException("User", "email", authentication.getName()));
+    }
+
+    private boolean hasRole(User user, String roleName) {
+        return user.getRoles() != null && user.getRoles().stream()
+                .anyMatch(role -> roleName.equals(role.getName()));
     }
 
     private Permission findPermissionById(Long id) {

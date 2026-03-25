@@ -19,16 +19,23 @@ function Login() {
   const isForgot = mode === "forgot";
   const verifiedParam = searchParams.get("verified");
   const verifiedEmail = (searchParams.get("email") || "").trim();
+    const auth = getAuth();
 
+  
   useEffect(() => {
     if (initialMode === "register") {
       setMode("register");
     }
   }, [initialMode]);
 
-  if (getAuth()) {
-    return <Navigate to="/" replace />;
-  }
+  if (auth) {
+  const roles = auth.user?.roles || [];
+  const isBackOffice = roles.some((role) =>
+    ["ROLE_ADMIN", "ROLE_MANAGER", "ROLE_STAFF"].includes(role)
+  );
+
+  return <Navigate to={isBackOffice ? "/admin/home" : "/"} replace />;
+}
 
   const switchMode = (newMode) => {
     setMode(newMode);

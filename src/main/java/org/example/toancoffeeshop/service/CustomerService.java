@@ -25,6 +25,14 @@ public interface CustomerService {
             boolean withoutTier,
             boolean withoutSegment,
             Pageable pageable);
+    
+    Page<CustomerResponse> searchRoleUsers(
+            String keyword,
+            LoyaltyTier tier,
+            Long segmentId,
+            boolean withoutTier,
+            boolean withoutSegment,
+            Pageable pageable);
 
     // ── Order History ──
     Page<OrderResponse> getOrderHistory(Long customerId, OrderStatus status, Pageable pageable);

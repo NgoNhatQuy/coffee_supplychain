@@ -129,7 +129,7 @@ public class RoleController {
 
     /** GET /api/users — Danh sách tất cả users */
     @GetMapping("/api/users")
-    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER')")
     public ResponseEntity<ApiResponse<List<UserResponse>>> getAllUsers() {
         return ResponseEntity.ok(ApiResponse.success("Danh sách users", roleService.getAllUsers()));
     }
@@ -154,7 +154,7 @@ public class RoleController {
 
     /** PATCH /api/users/{id}/lock — Khóa tài khoản user */
     @PatchMapping("/api/users/{id}/lock")
-    @PreAuthorize("hasAuthority('ROLE_ADMIN')")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER')")
     public ResponseEntity<ApiResponse<UserResponse>> lockUser(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.success("Đã khóa tài khoản user", roleService.lockUser(id)));
     }

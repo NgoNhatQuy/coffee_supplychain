@@ -141,6 +141,35 @@ public class CustomerController {
         );
     }
 
+    @GetMapping("/role-users")
+    @PreAuthorize("hasAnyAuthority('ROLE_ADMIN','ROLE_MANAGER','ROLE_STAFF')")
+    public ResponseEntity<ApiResponse<Page<CustomerResponse>>> searchRoleUsers(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) LoyaltyTier tier,
+            @RequestParam(required = false) Long segmentId,
+            @RequestParam(defaultValue = "false") boolean withoutTier,
+            @RequestParam(defaultValue = "false") boolean withoutSegment,
+            @PageableDefault(
+                    size = 10,
+                    sort = "createdAt",
+                    direction = Sort.Direction.DESC
+            ) Pageable pageable) {
+
+        Page<CustomerResponse> result =
+                customerService.searchRoleUsers(
+                        keyword,
+                        tier,
+                        segmentId,
+                        withoutTier,
+                        withoutSegment,
+                        pageable
+                );
+
+        return ResponseEntity.ok(
+                ApiResponse.success("Danh sách khách hàng (ROLE_USER)", result)
+        );
+    }
+
     // =========================================================
     // ORDER HISTORY
     // =========================================================
