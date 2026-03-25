@@ -74,13 +74,12 @@ function AdminLayout({ children, title }) {
 
         {/* SIDEBAR */}
         <aside className={`admin-sidebar ${sidebarOpen ? 'open' : ''} ${isSidebarCompact ? 'compact' : ''}`}>
-          <Link to="/" style={{ textDecoration: 'none' }}>
+          <Link to={isBackOffice ? '/admin/home' : '/'} style={{ textDecoration: 'none' }}>
             <div className="sidebar-brand">
               <div className="sidebar-brand-icon"><LuCoffee size={18} /></div>
               <span className="sidebar-brand-text">CoffeeFC</span>
             </div>
           </Link>
-
           {/* profile */}
           <div className="sidebar-profile">
             <div className="sidebar-avatar">{initials}</div>
