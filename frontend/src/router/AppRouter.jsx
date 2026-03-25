@@ -16,6 +16,7 @@ import AdminLayout from '../components/AdminLayout'
 import UserLayout from '../components/UserLayout'
 import CustomerOrderHistoryManagement from '../pages/admin/CustomerOrderHistoryManagement'
 import CustomerServiceManagement from '../pages/admin/CustomerServiceManagement'
+import PromotionManagement from '../pages/admin/PromotionManagement'
 
 function AppRouter() {
   return (
@@ -102,6 +103,16 @@ function AppRouter() {
           <AdminRoute allowedPermissions={['CUSTOMER:READ']}>
             <AdminLayout title="Quản lý khách hàng">
               <CustomerServiceManagement />
+            </AdminLayout>
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/promotions"
+        element={
+          <AdminRoute>
+            <AdminLayout title="Dịch Vụ Kết Nối Khách Hàng">
+              <PromotionManagement />
             </AdminLayout>
           </AdminRoute>
         }

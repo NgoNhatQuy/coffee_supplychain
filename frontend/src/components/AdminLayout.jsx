@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { getAuth, clearAuth, getRefreshToken } from '../services/authStorage'
 import { logoutRequest } from '../services/authApi'
-import { LuLayoutDashboard, LuUsers, LuShieldCheck, LuSettings, LuLogOut, LuBell, LuMenu, LuCoffee, LuClipboardList, LuMedal } from 'react-icons/lu'
+import { LuLayoutDashboard, LuUsers, LuShieldCheck, LuSettings, LuLogOut, LuBell, LuMenu, LuCoffee, LuClipboardList } from 'react-icons/lu'
 
 function AdminLayout({ children, title }) {
   const location = useLocation()
@@ -96,6 +96,12 @@ function AdminLayout({ children, title }) {
                 <span className="sidebar-link-icon"><LuShieldCheck size={18} /></span>
                 Vai trò & Phân quyền
               </Link>
+              
+              <div className="sidebar-section-title">Dịch Vụ Kết Nối Khách Hàng</div>
+              <Link to="/admin/promotions" className={`sidebar-link ${isActive('/admin/promotions')}`} onClick={closeSidebar}>
+                <span className="sidebar-link-icon"><LuBell size={18} /></span>
+                Ưu Đãi & Quà Tặng
+              </Link>
             </>
           )}
 
@@ -105,16 +111,10 @@ function AdminLayout({ children, title }) {
             Cài đặt tài khoản
           </Link>
           {isCustomer && (
-            <>
-              <Link to="/my-orders" className={`sidebar-link ${isActive('/my-orders')}`} onClick={closeSidebar}>
-                <span className="sidebar-link-icon"><LuClipboardList size={18} /></span>
-                Lịch sử đơn hàng
-              </Link>
-              <Link to="/my-loyalty" className={`sidebar-link ${isActive('/my-loyalty')}`} onClick={closeSidebar}>
-                <span className="sidebar-link-icon"><LuMedal size={18} /></span>
-                Điểm loyalty của tôi
-              </Link>
-            </>
+            <Link to="/my-orders" className={`sidebar-link ${isActive('/my-orders')}`} onClick={closeSidebar}>
+              <span className="sidebar-link-icon"><LuClipboardList size={18} /></span>
+              Lịch sử đơn hàng
+            </Link>
           )}
         </nav>
 
