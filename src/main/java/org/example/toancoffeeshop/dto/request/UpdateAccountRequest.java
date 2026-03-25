@@ -14,7 +14,6 @@ public class UpdateAccountRequest {
     @Pattern(regexp = "^[0-9]{10,11}$", message = "Định dạng số điện thoại không hợp lệ")
     private String phone;
 
-    @URL(message = "Định dạng đường dẫn (URL) không hợp lệ")
     private String avatarUrl;
 
     @Size(max = 255, message = "Địa chỉ quá dài")

@@ -45,13 +45,7 @@ public class SecurityConfig {
             "/api/auth/resend-verification",
             "/api/auth/request-registration-verification",
             "/api/auth/verification-status",
-            "/api/products",
-            "/api/products/active",
-            "/api/products/*",
-            "/api/products/category/*",
-            "/api/categories",
-            "/api/categories/active",
-            "/api/categories/*"
+            "/uploads/**",
     };
 
     @Bean
@@ -59,8 +53,15 @@ public class SecurityConfig {
         return email -> userRepository.findByEmail(email)
                 .map(user -> {
                     List<SimpleGrantedAuthority> authorities = new ArrayList<>();
-                    user.getRoles().forEach(role ->
-                            authorities.add(new SimpleGrantedAuthority(role.getName())));
+                    user.getRoles().forEach(role -> {
+                        // ROLE
+                        authorities.add(new SimpleGrantedAuthority(role.getName()));
+
+                        // PERMISSION
+                        role.getPermissions().forEach(permission ->
+                                authorities.add(new SimpleGrantedAuthority(permission.getName()))
+                        );
+                    });
                     return org.springframework.security.core.userdetails.User.builder()
                             .username(user.getEmail())
                             .password(user.getPassword())

@@ -13,10 +13,14 @@ import java.math.BigDecimal;
 @NoArgsConstructor
 @AllArgsConstructor
 public class LoyaltyResponse {
+
+    private Long loyaltyId;
+    private Long customerId;
     private Integer points;
     private LoyaltyTier tier;
     private String tierDisplayName;
     private double discountPercent;
     private BigDecimal totalSpent;
-    private int pointsToNextTier;   // số điểm cần để lên tier tiếp theo
+    private int pointsToNextTier;
+
 }

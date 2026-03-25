@@ -29,7 +29,7 @@ public class OrderResponse {
 
     // Loyalty + Segment
     private LoyaltyTier loyaltyTier;
-    private String segmentName;
+    private List<String> segmentName;
 
     private OrderStatus status;
     private BigDecimal totalAmount;

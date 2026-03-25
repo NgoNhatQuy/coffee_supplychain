@@ -9,6 +9,7 @@ import RoleManagement from '../pages/admin/RoleManagement'
 import ResetPassword from '../pages/ResetPassword'
 import VerifyEmail from '../pages/VerifyEmail'
 import CustomerOrderHistory from '../pages/CustomerOrderHistory'
+import MyLoyalty from '../pages/MyLoyalty'
 import ProtectedRoute from '../components/ProtectedRoute'
 import AdminRoute from '../components/AdminRoute'
 import AdminLayout from '../components/AdminLayout'
@@ -43,11 +44,24 @@ function AppRouter() {
         path="/my-orders"
         element={
           <AdminRoute
-            allowedRoles={['ROLE_CUSTOMER', 'ROLE_USER']}
+            allowedPermissions={['CUSTOMER:READ']}
             fallbackPath="/admin/customer-orders"
           >
             <AdminLayout title="Lịch sử đơn hàng">
               <CustomerOrderHistory />
+            </AdminLayout>
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/my-loyalty"
+        element={
+          <AdminRoute
+            allowedPermissions={['CUSTOMER:READ']}
+            fallbackPath="/admin/customer-orders"
+          >
+            <AdminLayout title="Điểm tích lũy & hạng thành viên">
+              <MyLoyalty />
             </AdminLayout>
           </AdminRoute>
         }
@@ -75,7 +89,7 @@ function AppRouter() {
       <Route
         path="/admin/customer-orders"
         element={
-          <AdminRoute allowedRoles={['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF']}>
+          <AdminRoute allowedPermissions={['CUSTOMER:READ']}>
             <AdminLayout title="Lịch sử đơn hàng khách hàng">
               <CustomerOrderHistoryManagement />
             </AdminLayout>
@@ -85,8 +99,8 @@ function AppRouter() {
       <Route
         path="/admin/customers"
         element={
-          <AdminRoute allowedRoles={['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF']}>
-            <AdminLayout title="Customer Service">
+          <AdminRoute allowedPermissions={['CUSTOMER:READ']}>
+            <AdminLayout title="Quản lý khách hàng">
               <CustomerServiceManagement />
             </AdminLayout>
           </AdminRoute>

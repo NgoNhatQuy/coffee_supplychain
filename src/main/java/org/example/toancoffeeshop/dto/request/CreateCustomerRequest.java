@@ -17,7 +17,10 @@ public class CreateCustomerRequest {
     @Email(message = "Email không hợp lệ")
     private String email;
 
-    @Pattern(regexp = "^[0-9]{10,11}$", message = "Số điện thoại không hợp lệ")
+    @Pattern(
+            regexp = "^0[0-9]{9,10}$",
+            message = "Số điện thoại phải bắt đầu bằng 0 và có 10-11 chữ số"
+    )
     private String phone;
 
     private String address;

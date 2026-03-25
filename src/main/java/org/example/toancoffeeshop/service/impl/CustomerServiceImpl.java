@@ -23,6 +23,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -61,7 +62,7 @@ public class CustomerServiceImpl implements CustomerService {
         // Tạo customer
         Customer customer = Customer.builder()
                 .fullName(request.getFullName())
-                .email(request.getEmail().trim())
+                .email(request.getEmail() != null ? request.getEmail().trim() : null)
                 .phone(request.getPhone())
                 .address(request.getAddress())
 //                .dateOfBirth(request.getDateOfBirth())
@@ -76,6 +77,7 @@ public class CustomerServiceImpl implements CustomerService {
                 .customer(saved)
                 .points(0)
                 .tier(LoyaltyTier.BRONZE)
+                .totalSpent(BigDecimal.ZERO)
                 .build();
         loyaltyAccountRepository.save(loyalty);
 
@@ -300,25 +302,6 @@ public class CustomerServiceImpl implements CustomerService {
 
         return toLoyaltyResponse(loyalty);
     }
-
-    /**
-     * Cập nhật hạng thành viên cho khách hàng.
-     */
-    @Override
-    @Transactional
-    public LoyaltyResponse updateLoyaltyTier(Long customerId, LoyaltyTier tier) {
-        Customer customer = findCustomer(customerId);
-
-        LoyaltyAccount loyalty = loyaltyAccountRepository.findByCustomerId(customerId)
-                .orElseGet(() -> loyaltyAccountRepository.save(
-                        LoyaltyAccount.builder().customer(customer).build()));
-
-        loyalty.setTier(tier);
-        LoyaltyAccount saved = loyaltyAccountRepository.save(loyalty);
-        log.info("[UPDATE LOYALTY] customerId={}, tier={}", customerId, tier);
-        return toLoyaltyResponse(saved);
-    }
-
 
     // ========================================================================
     // 4. SEGMENT MANAGEMENT
@@ -583,11 +566,14 @@ public class CustomerServiceImpl implements CustomerService {
                                 : null
                 )
 
-                // SEGMENT (lấy segment đầu tiên nếu có)
+                // SEGMENT
                 .segmentName(
-                        c != null && !c.getSegments().isEmpty()
-                                ? c.getSegments().iterator().next().getName()
-                                : null
+                        c != null
+                                ? c.getSegments()
+                                .stream()
+                                .map(Segment::getName)
+                                .toList()
+                                : List.of()
                 )
 
                 .status(o.getStatus())

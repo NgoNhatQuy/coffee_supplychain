@@ -10,6 +10,8 @@ function Profile() {
   const [fullName, setFullName] = useState('')
   const [phone, setPhone] = useState('')
   const [address, setAddress] = useState('')
+  const [selectedAvatar, setSelectedAvatar] = useState(null)
+  const [avatarPreview, setAvatarPreview] = useState('')
   const [profileMsg, setProfileMsg] = useState({ text: '', type: '' })
   const [profileSaving, setProfileSaving] = useState(false)
 
@@ -37,6 +39,33 @@ function Profile() {
     }
   }
 
+  const resolveAvatarUrl = (url) => {
+    if (!url) return ''
+    if (url.startsWith('http://') || url.startsWith('https://')) return url
+
+    const base = import.meta.env.VITE_API_BASE_URL || window.location.origin
+    return `${base}${url}`
+  }
+
+  const handleAvatarChange = (e) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    if (!file.type.startsWith('image/')) {
+      setProfileMsg({ text: 'Vui lòng chọn file ảnh hợp lệ.', type: 'danger' })
+      return
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setProfileMsg({ text: 'Ảnh tối đa 5MB.', type: 'danger' })
+      return
+    }
+
+    setSelectedAvatar(file)
+    setAvatarPreview(URL.createObjectURL(file))
+    setProfileMsg({ text: '', type: '' })
+  }
+
   const handleUpdateProfile = async (e) => {
     e.preventDefault()
     setProfileSaving(true)
@@ -47,15 +76,25 @@ function Profile() {
         fullName: fullName.trim() || undefined,
         phone: phone.trim() || undefined,
         address: address.trim() || undefined,
+        avatarFile: selectedAvatar,
       })
 
       setProfile(updated)
+      setSelectedAvatar(null)
+      setAvatarPreview('')
 
       const auth = getAuth()
       if (auth) {
         const isRemember = !!localStorage.getItem('coffeefc_auth')
         saveAuth(
-          { ...auth, user: { ...auth.user, fullName: updated.fullName } },
+          {
+            ...auth,
+            user: {
+              ...auth.user,
+              fullName: updated.fullName,
+              avatarUrl: updated.avatarUrl,
+            },
+          },
           isRemember,
         )
       }
@@ -115,6 +154,32 @@ function Profile() {
           )}
           <form onSubmit={handleUpdateProfile}>
             <div className="cf-form-group">
+              <label className="cf-form-label">Avatar</label>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                <img
+                  src={avatarPreview || resolveAvatarUrl(profile.avatarUrl) || '/ToanCoffeeShop.png'}
+                  alt="Avatar"
+                  style={{
+                    width: 84,
+                    height: 84,
+                    borderRadius: '50%',
+                    objectFit: 'cover',
+                    border: '1px solid var(--cf-border)',
+                  }}
+                />
+                <div style={{ flex: 1, minWidth: 220 }}>
+                  <input
+                    className="cf-input"
+                    type="file"
+                    accept="image/*"
+                    onChange={handleAvatarChange}
+                  />
+                  <div className="cf-form-hint">Chấp nhận ảnh JPG/PNG/WebP, tối đa 5MB.</div>
+                </div>
+              </div>
+            </div>
+
+            <div className="cf-form-group">
               <label className="cf-form-label">Email</label>
               <input className="cf-input" type="email" value={profile.email || ''} disabled style={{ opacity: 0.6 }} />
               <div className="cf-form-hint">Email không thể thay đổi.</div>
@@ -126,7 +191,7 @@ function Profile() {
                 onChange={(e) => setFullName(e.target.value)} placeholder="Nguyễn Văn A" />
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
               <div className="cf-form-group">
                 <label className="cf-form-label">Số điện thoại</label>
                 <input className="cf-input" type="tel" value={phone}

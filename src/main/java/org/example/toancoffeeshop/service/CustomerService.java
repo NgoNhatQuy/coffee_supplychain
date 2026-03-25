@@ -33,7 +33,6 @@ public interface CustomerService {
     OrderResponse getOrderDetail(Long customerId, Long orderId);
     // ── Loyalty ──
     LoyaltyResponse getLoyalty(Long customerId);
-    LoyaltyResponse updateLoyaltyTier(Long customerId, LoyaltyTier tier);
     LoyaltyResponse getMyLoyalty(String email);
 
     // ── Segment ──
