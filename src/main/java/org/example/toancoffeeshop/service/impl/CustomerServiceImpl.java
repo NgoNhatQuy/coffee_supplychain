@@ -525,9 +525,9 @@ public class CustomerServiceImpl implements CustomerService {
         }
 
         // AUTO segments
-        if (loyalty != null) {
+        if (loyalty != null && loyalty.getTier() != null) {
             List<Segment> autoSegments =
-                    segmentRepository.findByLoyaltyTier(loyalty.getTier());
+                segmentRepository.findByLoyaltyTier(loyalty.getTier());
 
             autoSegments.forEach(s -> segmentNames.add(s.getName()));
         }
@@ -536,10 +536,11 @@ public class CustomerServiceImpl implements CustomerService {
         LoyaltyResponse loyaltyResponse = null;
 
         if (loyalty != null) {
+            LoyaltyTier tier = loyalty.getTier();
             loyaltyResponse = LoyaltyResponse.builder()
                     .points(loyalty.getPoints())
-                    .tier(loyalty.getTier())
-                    .tierDisplayName(loyalty.getTier().name())
+                .tier(tier)
+                .tierDisplayName(tier != null ? tier.getDisplayName() : null)
                     .build();
         }
 

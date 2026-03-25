@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { searchRoleUsers } from '../../services/customerApi'
+import { searchCustomers } from '../../services/customerApi'
 import { getCustomerLoyalty } from '../../services/customerApi'
 import { pointsAdjustmentApi } from '../../services/loyaltyApi'
 import { LuSearch, LuSend, LuHistory, LuCrown } from 'react-icons/lu'
@@ -24,11 +24,13 @@ function CustomerPointsAdjustment() {
     const loadCustomers = useCallback(async () => {
         try {
             setLoading(true)
-            // Only load customers with ROLE_USER (not admin/manager/staff)
-            const data = await searchRoleUsers({ page: 0, size: 100 })
+            const data = await searchCustomers({ page: 0, size: 100 })
             setCustomers(data.content || [])
         } catch (err) {
-            setMessageState({ text: err.message || 'Không thể tải danh sách', type: 'danger' })
+            setMessageState({
+                text: err?.response?.data?.message || err?.message || 'Không thể tải danh sách',
+                type: 'danger',
+            })
         } finally {
             setLoading(false)
         }

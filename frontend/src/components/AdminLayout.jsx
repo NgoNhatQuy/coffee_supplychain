@@ -74,19 +74,19 @@ function AdminLayout({ children, title }) {
 
         {/* SIDEBAR */}
         <aside className={`admin-sidebar ${sidebarOpen ? 'open' : ''} ${isSidebarCompact ? 'compact' : ''}`}>
-          <a href="/" style={{ textDecoration: 'none' }}>
+          <Link to="/" style={{ textDecoration: 'none' }}>
             <div className="sidebar-brand">
               <div className="sidebar-brand-icon"><LuCoffee size={18} /></div>
               <span className="sidebar-brand-text">CoffeeFC</span>
             </div>
-          </a>
+          </Link>
 
           {/* profile */}
           <div className="sidebar-profile">
             <div className="sidebar-avatar">{initials}</div>
             <div className="sidebar-profile-info">
-              <div>{user.fullName || user.email}</div>
-              <div>{roles.length ? roles.join(', ') : 'Member'}</div>
+              <div className="sidebar-profile-name">{user.fullName || user.email}</div>
+              <div className="sidebar-profile-role">{roles.length ? roles.join(', ') : 'Member'}</div>
             </div>
           </div>
 
@@ -95,22 +95,26 @@ function AdminLayout({ children, title }) {
             {/* DASHBOARD */}
             <div className="sidebar-section-title">Menu chính</div>
             <Link to="/admin/home" className={`sidebar-link ${isActive('/admin/home')}`}>
-              <LuLayoutDashboard size={18} />
-              <span>{isAdmin ? 'Dashboard' : 'Trang chủ'}</span>
+              <LuLayoutDashboard size={18} className="sidebar-link-icon" />
+              <span className="sidebar-link-label">{isAdmin ? 'Dashboard' : 'Trang chủ'}</span>
             </Link>
 
             {/* CUSTOMER */}
-            {isBackOffice && (
+              {isBackOffice && (
                 <>
                   <div className="sidebar-section-title">Khách hàng</div>
                   <Link to="/admin/customer-orders" className={`sidebar-link ${isActive('/admin/customer-orders')}`}>
-                    <LuClipboardList size={18} /> <span>Lịch sử đơn hàng</span>
+                    <LuClipboardList size={18} className="sidebar-link-icon" /> <span className="sidebar-link-label">Lịch sử đơn hàng</span>
                   </Link>
-                  <Link to="/admin/customers" className={`sidebar-link ${isActive('/admin/customers')}`}>
-                    <LuUsers size={18} /> <span>Quản lý khách hàng</span>
-                  </Link>
+
+                  {isAdmin && (
+                    <Link to="/admin/customers" className={`sidebar-link ${isActive('/admin/customers')}`}>
+                      <LuUsers size={18} className="sidebar-link-icon" /> <span className="sidebar-link-label">Quản lý khách hàng</span>
+                    </Link>
+                  )}
+
                   <Link to="/admin/customer-points-adjustment" className={`sidebar-link ${isActive('/admin/customer-points-adjustment')}`}>
-                    <LuStar size={18} /> <span>Quản lý Loyalty</span>
+                    <LuStar size={18} className="sidebar-link-icon" /> <span className="sidebar-link-label">Quản lý Loyalty</span>
                   </Link>
                 </>
             )}
@@ -120,10 +124,10 @@ function AdminLayout({ children, title }) {
                 <>
                   <div className="sidebar-section-title">Hàng hóa</div>
                   <Link to="/admin/categories" className={`sidebar-link ${isActive('/admin/categories')}`}>
-                    <LuBox size={18} /> <span>Quản lý danh mục</span>
+                    <LuBox size={18} className="sidebar-link-icon" /> <span className="sidebar-link-label">Quản lý danh mục</span>
                   </Link>
                   <Link to="/admin/products" className={`sidebar-link ${isActive('/admin/products')}`}>
-                    <LuBox size={18} /> <span>Quản lý sản phẩm</span>
+                    <LuBox size={18} className="sidebar-link-icon" /> <span className="sidebar-link-label">Quản lý sản phẩm</span>
                   </Link>
                 </>
             )}
@@ -135,13 +139,13 @@ function AdminLayout({ children, title }) {
 
                   {isAdmin && (
                     <Link to="/admin/users" className={`sidebar-link ${isActive('/admin/users')}`}>
-                      <LuUsers size={18} /> <span>Quản lý User</span>
+                      <LuUsers size={18} className="sidebar-link-icon" /> <span className="sidebar-link-label">Quản lý User</span>
                     </Link>
                   )}
 
                   {isAdmin && (
                       <Link to="/admin/roles" className={`sidebar-link ${isActive('/admin/roles')}`}>
-                        <LuShieldCheck size={18} /> <span>Vai trò & Phân quyền</span>
+                        <LuShieldCheck size={18} className="sidebar-link-icon" /> <span className="sidebar-link-label">Vai trò & Phân quyền</span>
                       </Link>
                   )}
                 </>
@@ -150,24 +154,24 @@ function AdminLayout({ children, title }) {
             {/* ACCOUNT */}
             <div className="sidebar-section-title">Tài khoản</div>
             <Link to="/profile" className={`sidebar-link ${isActive('/profile')}`}>
-              <LuSettings size={18} /> <span>Cài đặt tài khoản</span>
+              <LuSettings size={18} className="sidebar-link-icon" /> <span className="sidebar-link-label">Cài đặt tài khoản</span>
             </Link>
 
             {isCustomer && (
                 <>
                   <Link to="/my-orders" className={`sidebar-link ${isActive('/my-orders')}`}>
-                    <LuClipboardList size={18} /> <span>Lịch sử đơn hàng</span>
+                    <LuClipboardList size={18} className="sidebar-link-icon" /> <span className="sidebar-link-label">Lịch sử đơn hàng</span>
                   </Link>
                   <Link to="/my-loyalty" className={`sidebar-link ${isActive('/my-loyalty')}`}>
-                    <LuMedal size={18} /> <span>Điểm loyalty</span>
+                    <LuMedal size={18} className="sidebar-link-icon" /> <span className="sidebar-link-label">Điểm loyalty</span>
                   </Link>
                 </>
             )}
           </nav>
 
           <div className="sidebar-footer">
-            <button onClick={handleLogout}>
-              <LuLogOut size={16} /> Đăng xuất
+            <button className="sidebar-logout-btn" onClick={handleLogout}>
+              <LuLogOut size={16} /> <span>Đăng xuất</span>
             </button>
           </div>
         </aside>
@@ -175,19 +179,19 @@ function AdminLayout({ children, title }) {
         {/* MAIN */}
         <div className={`admin-main ${isSidebarCompact ? 'sidebar-compact' : ''}`}>
           <header className="admin-topbar">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <button onClick={() => setSidebarOpen(!sidebarOpen)}>
+            <div className="topbar-actions">
+              <button className="topbar-btn" onClick={() => setSidebarOpen(!sidebarOpen)}>
                 <LuMenu size={22} />
               </button>
 
-              <button onClick={toggleSidebarCompact}>
+              <button className="topbar-btn" onClick={toggleSidebarCompact}>
                 {isSidebarCompact ? <LuChevronsRight /> : <LuChevronsLeft />}
               </button>
 
-              <h1>{title || 'Dashboard'}</h1>
+              <h1 className="topbar-title">{title || 'Dashboard'}</h1>
             </div>
 
-            <button>
+            <button className="topbar-btn" type="button" aria-label="Thông báo">
               <LuBell size={18} />
             </button>
           </header>
