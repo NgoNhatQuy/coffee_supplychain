@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { getAuth, clearAuth, getRefreshToken } from '../services/authStorage'
 import { logoutRequest } from '../services/authApi'
-import { LuLayoutDashboard, LuUsers, LuShieldCheck, LuSettings, LuLogOut, LuBell, LuMenu, LuCoffee, LuClipboardList } from 'react-icons/lu'
+import { LuLayoutDashboard, LuUsers, LuShieldCheck, LuSettings, LuLogOut, LuBell, LuMenu, LuCoffee, LuClipboardList, LuMedal } from 'react-icons/lu'
 
 function AdminLayout({ children, title }) {
   const location = useLocation()
@@ -31,119 +31,119 @@ function AdminLayout({ children, title }) {
   const closeSidebar = () => setSidebarOpen(false)
 
   return (
-    <div className="admin-layout">
-      {/* Mobile overlay */}
-      {sidebarOpen && <div className="sidebar-overlay" onClick={closeSidebar} />}
+      <div className="admin-layout">
+        {/* Mobile overlay */}
+        {sidebarOpen && <div className="sidebar-overlay" onClick={closeSidebar} />}
 
-      {/* ── Sidebar ── */}
-      <aside className={`admin-sidebar ${sidebarOpen ? 'open' : ''}`}>
-        <a href='/' style={{ textDecoration: 'none' }}>
-        <div className="sidebar-brand">
+        {/* ── Sidebar ── */}
+        <aside className={`admin-sidebar ${sidebarOpen ? 'open' : ''}`}>
+          <a href='/' style={{ textDecoration: 'none' }}>
+            <div className="sidebar-brand">
 
-          <div className="sidebar-brand-icon"><LuCoffee size={18} /></div>
-          <span className="sidebar-brand-text">CoffeeFC</span>
-         
-        </div>
-        </a>
-        <div className="sidebar-profile">
-          <div className="sidebar-avatar">{initials}</div>
-          <div className="sidebar-profile-info">
-            <div className="sidebar-profile-name">{user.fullName || user.email}</div>
-            <div className="sidebar-profile-role">
-              {roles.length > 0 ? roles.join(', ') : 'Member'}
+              <div className="sidebar-brand-icon"><LuCoffee size={18} /></div>
+              <span className="sidebar-brand-text">CoffeeFC</span>
+
+            </div>
+          </a>
+          <div className="sidebar-profile">
+            <div className="sidebar-avatar">{initials}</div>
+            <div className="sidebar-profile-info">
+              <div className="sidebar-profile-name">{user.fullName || user.email}</div>
+              <div className="sidebar-profile-role">
+                {roles.length > 0 ? roles.join(', ') : 'Member'}
+              </div>
             </div>
           </div>
-        </div>
 
-        <nav className="sidebar-nav">
-          <div className="sidebar-section-title">Menu chính</div>
-          
-          <Link to="/admin/home" className={`sidebar-link ${isActive('/admin/home')}`} onClick={closeSidebar}>
-            <span className="sidebar-link-icon"><LuLayoutDashboard size={18} /></span>
-            {isAdmin ? 'Dashboard' : 'Trang chủ'}
-          </Link>
-         
-          {isBackOffice && (
-            <>
-              <div className="sidebar-section-title">Khách hàng</div>
-              <Link
-                to="/admin/customer-orders"
-                className={`sidebar-link ${isActive('/admin/customer-orders')}`}
-                onClick={closeSidebar}
-              >
-                <span className="sidebar-link-icon"><LuClipboardList size={18} /></span>
-                Lịch sử đơn hàng
-              </Link>
-              <Link
-                to="/admin/customers"
-                className={`sidebar-link ${isActive('/admin/customers')}`}
-                onClick={closeSidebar}
-              >
-                <span className="sidebar-link-icon"><LuUsers size={18} /></span>
-                Quản lý khách hàng
-              </Link>
-            </>
-          )}
+          <nav className="sidebar-nav">
+            <div className="sidebar-section-title">Menu chính</div>
 
-          {isAdmin && (
-            <>
-              <div className="sidebar-section-title">Quản trị</div>
-              <Link to="/admin/users" className={`sidebar-link ${isActive('/admin/users')}`} onClick={closeSidebar}>
-                <span className="sidebar-link-icon"><LuUsers size={18} /></span>
-                Quản lý User
-              </Link>
-              <Link to="/admin/roles" className={`sidebar-link ${isActive('/admin/roles')}`} onClick={closeSidebar}>
-                <span className="sidebar-link-icon"><LuShieldCheck size={18} /></span>
-                Vai trò & Phân quyền
-              </Link>
-              
-              <div className="sidebar-section-title">Dịch Vụ Kết Nối Khách Hàng</div>
-              <Link to="/admin/promotions" className={`sidebar-link ${isActive('/admin/promotions')}`} onClick={closeSidebar}>
-                <span className="sidebar-link-icon"><LuBell size={18} /></span>
-                Ưu Đãi & Quà Tặng
-              </Link>
-            </>
-          )}
-
-          <div className="sidebar-section-title">Tài khoản</div>
-          <Link to="/profile" className={`sidebar-link ${isActive('/profile')}`} onClick={closeSidebar}>
-            <span className="sidebar-link-icon"><LuSettings size={18} /></span>
-            Cài đặt tài khoản
-          </Link>
-          {isCustomer && (
-            <Link to="/my-orders" className={`sidebar-link ${isActive('/my-orders')}`} onClick={closeSidebar}>
-              <span className="sidebar-link-icon"><LuClipboardList size={18} /></span>
-              Lịch sử đơn hàng
+            <Link to="/admin/home" className={`sidebar-link ${isActive('/admin/home')}`} onClick={closeSidebar}>
+              <span className="sidebar-link-icon"><LuLayoutDashboard size={18} /></span>
+              {isAdmin ? 'Dashboard' : 'Trang chủ'}
             </Link>
-          )}
-        </nav>
 
-        <div className="sidebar-footer">
-          <button className="sidebar-logout-btn" onClick={handleLogout}>
-            <LuLogOut size={16} /> Đăng xuất
-          </button>
-        </div>
-      </aside>
+            {isBackOffice && (
+                <>
+                  <div className="sidebar-section-title">Khách hàng</div>
+                  <Link
+                      to="/admin/customer-orders"
+                      className={`sidebar-link ${isActive('/admin/customer-orders')}`}
+                      onClick={closeSidebar}
+                  >
+                    <span className="sidebar-link-icon"><LuClipboardList size={18} /></span>
+                    Lịch sử đơn hàng
+                  </Link>
+                  <Link
+                      to="/admin/customers"
+                      className={`sidebar-link ${isActive('/admin/customers')}`}
+                      onClick={closeSidebar}
+                  >
+                    <span className="sidebar-link-icon"><LuUsers size={18} /></span>
+                    Quản lý khách hàng
+                  </Link>
+                </>
+            )}
 
-      {/* ── Main ── */}
-      <div className="admin-main">
-        <header className="admin-topbar">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <button className="sidebar-toggle" onClick={() => setSidebarOpen(!sidebarOpen)}>
-              <LuMenu size={22} />
+            {isAdmin && (
+                <>
+                  <div className="sidebar-section-title">Quản trị</div>
+                  <Link to="/admin/users" className={`sidebar-link ${isActive('/admin/users')}`} onClick={closeSidebar}>
+                    <span className="sidebar-link-icon"><LuUsers size={18} /></span>
+                    Quản lý User
+                  </Link>
+                  <Link to="/admin/roles" className={`sidebar-link ${isActive('/admin/roles')}`} onClick={closeSidebar}>
+                    <span className="sidebar-link-icon"><LuShieldCheck size={18} /></span>
+                    Vai trò & Phân quyền
+                  </Link>
+                </>
+            )}
+
+            <div className="sidebar-section-title">Tài khoản</div>
+            <Link to="/profile" className={`sidebar-link ${isActive('/profile')}`} onClick={closeSidebar}>
+              <span className="sidebar-link-icon"><LuSettings size={18} /></span>
+              Cài đặt tài khoản
+            </Link>
+            {isCustomer && (
+                <>
+                  <Link to="/my-orders" className={`sidebar-link ${isActive('/my-orders')}`} onClick={closeSidebar}>
+                    <span className="sidebar-link-icon"><LuClipboardList size={18} /></span>
+                    Lịch sử đơn hàng
+                  </Link>
+                  <Link to="/my-loyalty" className={`sidebar-link ${isActive('/my-loyalty')}`} onClick={closeSidebar}>
+                    <span className="sidebar-link-icon"><LuMedal size={18} /></span>
+                    Điểm loyalty của tôi
+                  </Link>
+                </>
+            )}
+          </nav>
+
+          <div className="sidebar-footer">
+            <button className="sidebar-logout-btn" onClick={handleLogout}>
+              <LuLogOut size={16} /> Đăng xuất
             </button>
-            <h1 className="topbar-title">{title || 'Dashboard'}</h1>
           </div>
-          <div className="topbar-actions">
-            <button className="topbar-btn" title="Thông báo"><LuBell size={18} /></button>
-          </div>
-        </header>
+        </aside>
 
-        <div className="admin-content">
-          {children}
+        {/* ── Main ── */}
+        <div className="admin-main">
+          <header className="admin-topbar">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+              <button className="sidebar-toggle" onClick={() => setSidebarOpen(!sidebarOpen)}>
+                <LuMenu size={22} />
+              </button>
+              <h1 className="topbar-title">{title || 'Dashboard'}</h1>
+            </div>
+            <div className="topbar-actions">
+              <button className="topbar-btn" title="Thông báo"><LuBell size={18} /></button>
+            </div>
+          </header>
+
+          <div className="admin-content">
+            {children}
+          </div>
         </div>
       </div>
-    </div>
   )
 }
 
