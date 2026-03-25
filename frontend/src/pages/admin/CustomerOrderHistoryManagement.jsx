@@ -1,21 +1,14 @@
-import { useEffect, useMemo, useState } from 'react'
-import { getCustomerOrderDetail, getCustomerOrderHistory, searchCustomersForOrders, updateOrderStatus } from '../../services/customerApi'
+import { Fragment, useEffect, useState } from 'react'
+import { cancelMyOrder, getCustomerOrderDetail, getMyOrderHistory } from '../../services/customerApi'
 
 const ORDER_STATUSES = ['', 'PENDING', 'CONFIRMED', 'PROCESSING', 'COMPLETED', 'CANCELLED']
-
-const formatDateTime = (value) => {
-  if (!value) return '—'
-  return new Date(value).toLocaleString('vi-VN')
-}
-
-const formatCurrency = (value) => {
-  const amount = Number(value || 0)
-  return new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: 'VND',
-    maximumFractionDigits: 0,
-  }).format(amount)
-}
+const QUICK_DATE_RANGES = [
+  { value: '', label: 'Mọi thời gian' },
+  { value: 'TODAY', label: 'Hôm nay' },
+  { value: 'LAST_7_DAYS', label: '7 ngày gần đây' },
+  { value: 'LAST_30_DAYS', label: '30 ngày gần đây' },
+  { value: 'THIS_MONTH', label: 'Tháng này' },
+]
 
 const normalizeStatusLabel = (status) => {
   switch (status) {
@@ -51,133 +44,106 @@ const getStatusBadgeStyle = (status) => {
   }
 }
 
-const getShipmentLabel = (status) => {
-  if (status === 'COMPLETED') return 'Đã giao hàng'
-  if (status === 'CANCELLED') return 'Đã hủy giao'
-  return 'Đang xử lý'
+const formatDateTime = (value) => {
+  if (!value) return '—'
+  return new Date(value).toLocaleString('vi-VN')
 }
 
-function CustomerOrderHistoryManagement() {
-  // State bộ lọc và phân trang phía client.
-  const [keyword, setKeyword] = useState('')
-  const [statusFilter, setStatusFilter] = useState('')
-  const [size, setSize] = useState(10)
+const formatCurrency = (value) => {
+  const amount = Number(value || 0)
+  return new Intl.NumberFormat('vi-VN', {
+    style: 'currency',
+    currency: 'VND',
+    maximumFractionDigits: 0,
+  }).format(amount)
+}
+
+const isOrderInQuickRange = (createdAt, quickRange) => {
+  if (!quickRange) return true
+  if (!createdAt) return false
+
+  const date = new Date(createdAt)
+  if (Number.isNaN(date.getTime())) return false
+
+  const now = new Date()
+  const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+
+  switch (quickRange) {
+    case 'TODAY': {
+      return date >= startToday
+    }
+    case 'LAST_7_DAYS': {
+      const start = new Date(startToday)
+      start.setDate(start.getDate() - 6)
+      return date >= start
+    }
+    case 'LAST_30_DAYS': {
+      const start = new Date(startToday)
+      start.setDate(start.getDate() - 29)
+      return date >= start
+    }
+    case 'THIS_MONTH': {
+      return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth()
+    }
+    default:
+      return true
+  }
+}
+
+function CustomerOrderHistory() {
   const [page, setPage] = useState(0)
-
-  // Dữ liệu tổng được gom từ nhiều khách hàng, sau đó mới cắt trang để hiển thị.
-  const [ordersMaster, setOrdersMaster] = useState([])
-  const [filteredCustomerCount, setFilteredCustomerCount] = useState(0)
-  const [detailDrawer, setDetailDrawer] = useState({ open: false, loading: false, order: null })
-  const [loadingOrders, setLoadingOrders] = useState(true)
+  const [statusFilter, setStatusFilter] = useState('')
+  const [quickDateRange, setQuickDateRange] = useState('')
+  const [size, setSize] = useState(10)
+  const [reloadKey, setReloadKey] = useState(0)
+  const [expandedOrderId, setExpandedOrderId] = useState(null)
+  const [pageData, setPageData] = useState(null)
+  const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState({ text: '', type: '' })
-  const [updatingOrderId, setUpdatingOrderId] = useState(null)
+  const [detailDrawer, setDetailDrawer] = useState({ open: false, loading: false, order: null })
+  const [cancellingOrderId, setCancellingOrderId] = useState(null)
 
-  const totalElements = ordersMaster.length
-  const totalPages = Math.ceil(totalElements / size)
-  const currentPage = totalPages === 0 ? 0 : Math.min(page, totalPages - 1)
-
-  // Chỉ lấy phần tử của trang hiện tại từ mảng tổng.
-  const orders = useMemo(() => {
-    const start = currentPage * size
-    return ordersMaster.slice(start, start + size)
-  }, [ordersMaster, currentPage, size])
-
-  const completedOrders = ordersMaster.filter((order) => order.status === 'COMPLETED').length
-  const cancelledOrders = ordersMaster.filter((order) => order.status === 'CANCELLED').length
-  const totalAmountAllOrders = ordersMaster
-    .filter((order) => order.status === 'COMPLETED')
-    .reduce((sum, order) => sum + Number(order.totalAmount || 0), 0)
-
-  const fetchAllCustomers = async (keywordValue = '') => {
-    // Duyệt tất cả trang khách hàng theo từ khóa để lấy đủ dữ liệu.
-    const customers = []
-    let customersPage = 0
-    const customersPageSize = 50
-    let totalCustomerPages = 1
-
-    while (customersPage < totalCustomerPages) {
-      const result = await searchCustomersForOrders({
-        keyword: keywordValue,
-        page: customersPage,
-        size: customersPageSize,
-      })
-
-      customers.push(...(result?.content || []))
-      totalCustomerPages = result?.totalPages || 0
-      customersPage += 1
-    }
-
-    return customers
-  }
-
-  const fetchAllOrdersByCustomer = async (customer, status) => {
-    // Mỗi khách hàng có thể có nhiều trang đơn hàng, cần gom hết.
-    const rows = []
-    let orderPage = 0
-    const orderPageSize = 50
-    let totalOrderPages = 1
-
-    while (orderPage < totalOrderPages) {
-      const result = await getCustomerOrderHistory(customer.id, {
-        status: status || undefined,
-        page: orderPage,
-        size: orderPageSize,
-      })
-
-      const content = result?.content || []
-      content.forEach((order) => {
-        rows.push({
-          ...order,
-          customerId: customer.id,
-          customerName: customer.fullName || '',
-          customerEmail: customer.email || '',
-          customerPhone: customer.phone || '',
-        })
-      })
-
-      totalOrderPages = result?.totalPages || 0
-      orderPage += 1
-    }
-
-    return rows
-  }
-
-  const loadOrders = async ({ keywordValue = '', statusValue = '' } = {}) => {
-    // Luồng tải dữ liệu chính: khách hàng -> đơn hàng -> gộp và sắp xếp.
-    setLoadingOrders(true)
-    setMessage({ text: '', type: '' })
-
-    try {
-      const customers = await fetchAllCustomers(keywordValue)
-      setFilteredCustomerCount(customers.length)
-
-      if (customers.length === 0) {
-        setOrdersMaster([])
-        setPage(0)
-        setMessage({ text: 'Không tìm thấy khách hàng phù hợp.', type: 'warning' })
-        return
-      }
-
-      const allRows = []
-      for (const customer of customers) {
-        const customerOrders = await fetchAllOrdersByCustomer(customer, statusValue)
-        allRows.push(...customerOrders)
-      }
-
-      allRows.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
-
-      setOrdersMaster(allRows)
-      setPage(0)
-    } catch (err) {
-      setMessage({ text: err.response?.data?.message || 'Không thể tải danh sách đơn hàng.', type: 'danger' })
-    } finally {
-      setLoadingOrders(false)
-    }
-  }
+  const totalPages = pageData?.totalPages || 0
+  const totalElements = pageData?.totalElements || 0
+  const orders = pageData?.content || []
+  const filteredOrders = orders.filter((order) => isOrderInQuickRange(order.createdAt, quickDateRange))
 
   useEffect(() => {
-    loadOrders({ keywordValue: '', statusValue: '' })
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+    let active = true
+
+    const fetchOrders = async () => {
+      setLoading(true)
+      setMessage({ text: '', type: '' })
+
+      try {
+        const result = await getMyOrderHistory({
+          status: statusFilter || undefined,
+          page,
+          size,
+        })
+
+        if (!active) return
+        setPageData(result)
+
+        if (typeof result?.number === 'number' && result.number !== page) {
+          setPage(result.number)
+        }
+      } catch (err) {
+        if (!active) return
+        setMessage({ text: err.response?.data?.message || 'Không thể tải lịch sử đơn hàng.', type: 'danger' })
+      } finally {
+        if (active) {
+          setLoading(false)
+        }
+      }
+    }
+
+    fetchOrders()
+
+    return () => {
+      active = false
+    }
+  }, [page, size, statusFilter, reloadKey])
 
   useEffect(() => {
     if (!message.text) return
@@ -185,30 +151,53 @@ function CustomerOrderHistoryManagement() {
     return () => clearTimeout(timer)
   }, [message.text])
 
-  const handleFilterOrders = () => {
-    loadOrders({ keywordValue: keyword.trim(), statusValue: statusFilter })
+  const handleCancelOrder = async (order) => {
+    const canCancel = order.status === 'PENDING'
+    if (!canCancel) {
+      setMessage({ text: 'Chỉ có thể hủy đơn ở trạng thái Chờ xác nhận.', type: 'warning' })
+      return
+    }
+
+    const confirmed = window.confirm(`Bạn có chắc muốn hủy đơn ${order.orderCode || `#${order.id}`}?`)
+    if (!confirmed) return
+
+    setCancellingOrderId(order.id)
+    try {
+      const updatedOrder = await cancelMyOrder(order.id)
+      setPageData((prev) => {
+        if (!prev) return prev
+        return {
+          ...prev,
+          content: (prev.content || []).map((item) => (item.id === order.id ? updatedOrder : item)),
+        }
+      })
+      setMessage({ text: 'Hủy đơn hàng thành công.', type: 'success' })
+    } catch (err) {
+      setMessage({ text: err.response?.data?.message || 'Không thể hủy đơn hàng.', type: 'danger' })
+    } finally {
+      setCancellingOrderId(null)
+    }
   }
 
-  const handleStatusChange = async (orderId, newStatus) => {
-    setUpdatingOrderId(orderId)
-    const snapshot = ordersMaster
-    setOrdersMaster((prev) =>
-      prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o))
-    )
-    try {
-      await updateOrderStatus(orderId, newStatus)
-      setMessage({ text: 'Cập nhật trạng thái thành công.', type: 'success' })
-    } catch (err) {
-      setOrdersMaster(snapshot)
-      setMessage({ text: err.response?.data?.message || 'Cập nhật thất bại.', type: 'danger' })
-    } finally {
-      setUpdatingOrderId(null)
-    }
+  const totalSpent = filteredOrders.reduce((sum, order) => sum + Number(order.totalAmount || 0), 0)
+
+  const handleStatusChange = (value) => {
+    setStatusFilter(value)
+    setPage(0)
+  }
+
+  const handlePageSizeChange = (value) => {
+    setSize(Number(value))
+    setPage(0)
   }
 
   const openOrderDetailByRecord = async (order) => {
     setDetailDrawer({ open: true, loading: true, order: null })
     try {
+      if (!order.customerId) {
+        setDetailDrawer({ open: true, loading: false, order })
+        return
+      }
       const detail = await getCustomerOrderDetail(order.customerId, order.id)
       setDetailDrawer({
         open: true,
@@ -216,46 +205,46 @@ function CustomerOrderHistoryManagement() {
         order: {
           ...order,
           ...detail,
-          customerName: detail.customerName || order.customerName,
-          customerEmail: detail.customerEmail || order.customerEmail,
-          customerPhone: detail.customerPhone || order.customerPhone,
         },
       })
-    } catch (err) {
-      setDetailDrawer({ open: true, loading: false, order: null })
-      setMessage({ text: err.response?.data?.message || 'Không thể tải chi tiết đơn hàng.', type: 'danger' })
+    } catch {
+      // Fallback to row data if detail endpoint is unavailable for current role.
+      setDetailDrawer({ open: true, loading: false, order })
     }
   }
 
-  const handleOpenOrderDetail = async (order) => {
-    await openOrderDetailByRecord(order)
-  }
-
   const currentDrawerIndex = detailDrawer.order
-    ? orders.findIndex((order) => order.id === detailDrawer.order.id && order.customerId === detailDrawer.order.customerId)
+    ? filteredOrders.findIndex((order) => order.id === detailDrawer.order.id)
     : -1
-
-  // Điều hướng đơn trước/sau ngay trong danh sách của trang hiện tại.
   const hasPrevDrawerOrder = currentDrawerIndex > 0
-  const hasNextDrawerOrder = currentDrawerIndex >= 0 && currentDrawerIndex < orders.length - 1
+  const hasNextDrawerOrder = currentDrawerIndex >= 0 && currentDrawerIndex < filteredOrders.length - 1
 
   const handleNavigateDrawerOrder = async (direction) => {
     if (detailDrawer.loading) return
     const targetIndex = currentDrawerIndex + direction
-    if (targetIndex < 0 || targetIndex >= orders.length) return
-    await openOrderDetailByRecord(orders[targetIndex])
+    if (targetIndex < 0 || targetIndex >= filteredOrders.length) return
+    await openOrderDetailByRecord(filteredOrders[targetIndex])
   }
 
   const handleCloseOrderDetail = () => {
     setDetailDrawer({ open: false, loading: false, order: null })
   }
 
-  const totalAmountCurrentPage = orders
-    .filter((order) => order.status === 'COMPLETED')
-    .reduce((sum, order) => sum + Number(order.totalAmount || 0), 0)
-
   return (
-    <>
+    <div style={{ maxWidth: 980, display: 'grid', gap: '1rem' }}>
+      <div className="cf-card" style={{ marginBottom: '1rem' }}>
+        <div className="cf-card-body" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div>
+            <h4 style={{ margin: 0, color: 'var(--cf-text)' }}>Lịch sử đơn hàng của tôi</h4>
+            <p style={{ margin: '0.35rem 0 0', color: 'var(--cf-text-muted)' }}>Theo dõi trạng thái và chi tiết những đơn hàng đã đặt.</p>
+          </div>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <span className="cf-badge role">Tổng đơn: {totalElements}</span>
+            <span className="cf-badge role">Tổng tiền trang này: {formatCurrency(totalSpent)}</span>
+          </div>
+        </div>
+      </div>
+
       {message.text && (
         <div className={`cf-alert ${message.type}`}>
           <span>{message.text}</span>
@@ -263,116 +252,66 @@ function CustomerOrderHistoryManagement() {
         </div>
       )}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.85rem', marginBottom: '1rem' }}>
-        <div className="cf-card" style={{ borderRadius: 8 }}>
-          <div className="cf-card-body">
-            <div style={{ color: '#5d6b7a', fontWeight: 600, marginBottom: '0.45rem' }}>Khách hàng theo bộ lọc</div>
-            <div style={{ fontSize: '1.9rem', fontWeight: 700, color: '#2f3c4d', lineHeight: 1.1 }}>{filteredCustomerCount}</div>
-            <div style={{ fontSize: '0.8rem', color: '#8a97a6', marginTop: '0.35rem' }}>Nếu để trống thì lấy tất cả khách</div>
-          </div>
-        </div>
-
-        <div className="cf-card" style={{ borderRadius: 8 }}>
-          <div className="cf-card-body">
-            <div style={{ color: '#5d6b7a', fontWeight: 600, marginBottom: '0.45rem' }}>Tổng số đơn</div>
-            <div style={{ fontSize: '1.9rem', fontWeight: 700, color: '#2f3c4d', lineHeight: 1.1 }}>{totalElements}</div>
-            <div style={{ fontSize: '0.8rem', color: '#8a97a6', marginTop: '0.35rem' }}>Đơn phù hợp bộ lọc hiện tại</div>
-          </div>
-        </div>
-
-        <div className="cf-card" style={{ borderRadius: 8 }}>
-          <div className="cf-card-body">
-            <div style={{ color: '#5d6b7a', fontWeight: 600, marginBottom: '0.45rem' }}>Đơn hoàn thành</div>
-            <div style={{ fontSize: '1.9rem', fontWeight: 700, color: '#2f3c4d', lineHeight: 1.1 }}>{completedOrders}</div>
-            <div style={{ fontSize: '0.8rem', color: '#8a97a6', marginTop: '0.35rem' }}>Đơn đã giao thành công</div>
-          </div>
-        </div>
-
-        <div className="cf-card" style={{ borderRadius: 8 }}>
-          <div className="cf-card-body">
-            <div style={{ color: '#5d6b7a', fontWeight: 600, marginBottom: '0.45rem' }}>Tổng doanh thu</div>
-            <div style={{ fontSize: '1.45rem', fontWeight: 700, color: '#2f3c4d', lineHeight: 1.2 }}>{formatCurrency(totalAmountAllOrders)}</div>
-            <div style={{ fontSize: '0.8rem', color: '#8a97a6', marginTop: '0.35rem' }}>Đơn hủy: {cancelledOrders}</div>
-          </div>
-        </div>
-      </div>
-
-      <div className="cf-card" style={{ marginBottom: '1rem' }}>
-        <div className="cf-card-header">
-          <h5>Bộ lọc lịch sử đơn hàng</h5>
-        </div>
-        <div className="cf-card-body">
-          <div style={{ border: '1px solid var(--cf-border)', borderRadius: 8, padding: '0.85rem', marginBottom: '0.9rem', background: '#faf8f6' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(260px, 2fr) minmax(150px, 1fr) minmax(150px, 1fr) auto', gap: '0.6rem', alignItems: 'center' }}>
-              <input
-                className="cf-input"
-                placeholder="Nhập tên, email hoặc số điện thoại khách hàng"
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault()
-                    handleFilterOrders()
-                  }
-                }}
-              />
-
-              <select className="cf-select" value={statusFilter} onChange={(e) => { const v = e.target.value; setStatusFilter(v); loadOrders({ keywordValue: keyword.trim(), statusValue: v }) }}>
-                <option value="">Tất cả trạng thái</option>
-                {ORDER_STATUSES.filter(Boolean).map((status) => (
-                  <option key={status} value={status}>{normalizeStatusLabel(status)}</option>
-                ))}
-              </select>
-
-              <select className="cf-select" value={size} onChange={(e) => setSize(Number(e.target.value))}>
-                <option value={5}>5 / trang</option>
-                <option value={10}>10 / trang</option>
-                <option value={20}>20 / trang</option>
-              </select>
-
-              <button className="cf-btn primary" onClick={handleFilterOrders} disabled={loadingOrders}>
-                {loadingOrders ? 'Đang lọc...' : 'Lọc'}
-              </button>
-            </div>
-            <div style={{ marginTop: '0.6rem', color: '#7f8a97', fontSize: '0.82rem' }}>
-              Để trống ô khách hàng để xem toàn bộ đơn. Nhập khách hàng để chỉ xem đơn của khách phù hợp.
-            </div>
-          </div>
-        </div>
-      </div>
-
       <div className="cf-card">
-        <div className="cf-card-header" style={{ flexWrap: 'wrap', gap: '0.75rem' }}>
-          <div>
-            <h5 style={{ margin: 0 }}>Danh sách đơn hàng</h5>
-            <p style={{ margin: '0.35rem 0 0', color: 'var(--cf-text-muted)' }}>
-              {keyword.trim()
-                ? `Đang lọc theo khách hàng: ${keyword.trim()}`
-                : 'Đang hiển thị toàn bộ đơn hàng'}
-            </p>
-          </div>
-          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <span className="cf-badge role">Số đơn: {totalElements}</span>
-            <span className="cf-badge role">Tổng tiền trang này: {formatCurrency(totalAmountCurrentPage)}</span>
-          </div>
+        <div className="cf-search-bar">
+          <select
+            className="cf-select"
+            value={statusFilter}
+            onChange={(e) => handleStatusChange(e.target.value)}
+            style={{ minWidth: 210 }}
+          >
+            <option value="">Tất cả trạng thái</option>
+            {ORDER_STATUSES.filter(Boolean).map((status) => (
+              <option key={status} value={status}>{normalizeStatusLabel(status)}</option>
+            ))}
+          </select>
+
+          <select
+            className="cf-select"
+            value={size}
+            onChange={(e) => handlePageSizeChange(e.target.value)}
+          >
+            <option value={5}>5 / trang</option>
+            <option value={10}>10 / trang</option>
+            <option value={20}>20 / trang</option>
+          </select>
+
+          <select
+            className="cf-select"
+            value={quickDateRange}
+            onChange={(e) => setQuickDateRange(e.target.value)}
+            style={{ minWidth: 190 }}
+          >
+            {QUICK_DATE_RANGES.map((range) => (
+              <option key={range.value || 'ALL'} value={range.value}>{range.label}</option>
+            ))}
+          </select>
+
+          <button
+            className="cf-btn primary"
+            onClick={() => setReloadKey((prev) => prev + 1)}
+            disabled={loading}
+          >
+            {loading ? 'Đang tải...' : 'Làm mới'}
+          </button>
         </div>
 
         <div style={{ overflowX: 'auto' }}>
           <table className="cf-table">
             <thead>
               <tr>
-                <th>Đơn hàng</th>
-                <th>Khách hàng</th>
-                <th>Thanh toán</th>
-                <th>Giao hàng</th>
+                <th>Mã đơn</th>
                 <th>Trạng thái</th>
-                <th>Tổng</th>
-                <th>Ngày đặt</th>
+                <th>Tổng tiền</th>
+                <th>Ghi chú</th>
+                <th>Ngày tạo</th>
+                <th>Sản phẩm</th>
+                <th>Thao tác</th>
                 <th>Chi tiết</th>
               </tr>
             </thead>
             <tbody>
-              {loadingOrders && (
+              {loading && (
                 <tr>
                   <td colSpan={8} style={{ textAlign: 'center', padding: '2rem', color: 'var(--cf-text-muted)' }}>
                     Đang tải dữ liệu đơn hàng...
@@ -380,96 +319,95 @@ function CustomerOrderHistoryManagement() {
                 </tr>
               )}
 
-              {!loadingOrders && orders.length === 0 && (
+              {!loading && filteredOrders.length === 0 && (
                 <tr>
                   <td colSpan={8} style={{ textAlign: 'center', padding: '2rem', color: 'var(--cf-text-muted)' }}>
-                    Không có đơn hàng phù hợp.
+                    Chưa có đơn hàng nào.
                   </td>
                 </tr>
               )}
 
-              {orders.map((order) => {
-                const isReadOnlyStatus = order.status === 'COMPLETED' || order.status === 'CANCELLED'
+              {filteredOrders.map((order) => {
+                const isExpanded = expandedOrderId === order.id
                 return (
-                  <tr key={`${order.customerId}-${order.id}`}>
-                    <td style={{ fontWeight: 600, color: '#1b7ed6' }}>#{order.orderCode || order.id}</td>
-                    <td>
-                      <div style={{ fontWeight: 600 }}>{order.customerName || '—'}</div>
-                      <div style={{ color: 'var(--cf-text-muted)', fontSize: '0.8rem' }}>{order.customerEmail || '—'}</div>
-                    </td>
-                    <td>{order.status === 'CANCELLED' ? 'Hoàn lại toàn phần' : 'Đã thanh toán'}</td>
-                    <td>{getShipmentLabel(order.status)}</td>
-                    <td>
-                      {isReadOnlyStatus ? (
-                        <span
-                          style={{
-                            ...getStatusBadgeStyle(order.status),
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            borderRadius: 999,
-                            padding: '0.15rem 0.55rem',
-                            fontSize: '0.75rem',
-                            fontWeight: 700,
-                          }}
-                        >
+                  <Fragment key={order.id}>
+                    <tr>
+                      <td style={{ fontWeight: 600 }}>{order.orderCode || `#${order.id}`}</td>
+                      <td>
+                        <span className="cf-badge role" style={getStatusBadgeStyle(order.status)}>
                           {normalizeStatusLabel(order.status)}
                         </span>
-                      ) : (
-                        <select
-                          value={order.status}
-                          disabled={updatingOrderId === order.id}
-                          onChange={(e) => handleStatusChange(order.id, e.target.value)}
-                          style={{
-                            ...getStatusBadgeStyle(order.status),
-                            border: 'none',
-                            borderRadius: 999,
-                            padding: '0.15rem 0.55rem',
-                            fontSize: '0.75rem',
-                            fontWeight: 700,
-                            cursor: updatingOrderId === order.id ? 'not-allowed' : 'pointer',
-                            outline: 'none',
-                            appearance: 'auto',
-                          }}
+                      </td>
+                      <td>{formatCurrency(order.totalAmount)}</td>
+                      <td>{order.note || '—'}</td>
+                      <td>{formatDateTime(order.createdAt)}</td>
+                      <td>{order.items?.length || 0}</td>
+                      <td>
+                        <button
+                          className="cf-btn danger sm"
+                          onClick={() => handleCancelOrder(order)}
+                          disabled={cancellingOrderId === order.id || order.status !== 'PENDING'}
+                          style={{ marginRight: '0.4rem' }}
                         >
-                          {ORDER_STATUSES.filter(Boolean).map((s) => (
-                            <option key={s} value={s}>{normalizeStatusLabel(s)}</option>
-                          ))}
-                        </select>
-                      )}
-                    </td>
-                    <td>{formatCurrency(order.totalAmount)}</td>
-                    <td>{formatDateTime(order.createdAt)}</td>
-                    <td>
-                      <button className="cf-btn outline sm" onClick={() => handleOpenOrderDetail(order)}>
-                        Xem
-                      </button>
-                    </td>
-                  </tr>
+                          {cancellingOrderId === order.id ? 'Đang hủy...' : 'Hủy đơn'}
+                        </button>
+                      </td>
+                      <td>
+                        <button
+                          className="cf-btn outline sm"
+                          onClick={() => setExpandedOrderId(isExpanded ? null : order.id)}
+                        >
+                          {isExpanded ? 'Ẩn' : 'Xem'}
+                        </button>
+                      </td>
+                    </tr>
+                    {isExpanded && (
+                      <tr>
+                        <td colSpan={7} style={{ background: '#fcf8f4' }}>
+                          <div style={{ padding: '0.75rem 0.25rem' }}>
+                            <table className="cf-table" style={{ background: '#fff', border: '1px solid var(--cf-border)', borderRadius: 8 }}>
+                              <thead>
+                                <tr>
+                                  <th>Tên sản phẩm</th>
+                                  <th>Số lượng</th>
+                                  <th>Đơn giá</th>
+                                  <th>Thành tiền</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {(order.items || []).map((item, idx) => (
+                                  <tr key={`${order.id}-${item.productName || 'item'}-${idx}`}>
+                                    <td>{item.productName || '—'}</td>
+                                    <td>{item.quantity || 0}</td>
+                                    <td>{formatCurrency(item.unitPrice)}</td>
+                                    <td>{formatCurrency(item.subTotal)}</td>
+                                  </tr>
+                                ))}
+                                {(order.items || []).length === 0 && (
+                                  <tr>
+                                    <td colSpan={4} style={{ textAlign: 'center', color: 'var(--cf-text-muted)' }}>Không có chi tiết sản phẩm.</td>
+                                  </tr>
+                                )}
+                              </tbody>
+                            </table>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
                 )
               })}
-            </tbody>
+           </tbody>
           </table>
         </div>
 
         <div className="cf-card-body" style={{ borderTop: '1px solid var(--cf-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
           <div style={{ color: 'var(--cf-text-muted)', fontSize: '0.9rem' }}>
-            Trang {totalPages === 0 ? 0 : currentPage + 1} / {totalPages}
+            Trang {totalPages === 0 ? 0 : page + 1} / {totalPages}
           </div>
           <div style={{ display: 'flex', gap: '0.5rem' }}>
-            <button
-              className="cf-btn outline sm"
-              onClick={() => setPage((prev) => Math.max(prev - 1, 0))}
-              disabled={loadingOrders || currentPage <= 0}
-            >
-              Trang trước
-            </button>
-            <button
-              className="cf-btn outline sm"
-              onClick={() => setPage((prev) => Math.min(prev + 1, Math.max(totalPages - 1, 0)))}
-              disabled={loadingOrders || currentPage + 1 >= totalPages}
-            >
-              Trang sau
-            </button>
+            <button className="cf-btn outline sm" onClick={() => setPage((prev) => Math.max(prev - 1, 0))} disabled={loading || page <= 0}>Trang trước</button>
+            <button className="cf-btn outline sm" onClick={() => setPage((prev) => prev + 1)} disabled={loading || page + 1 >= totalPages}>Trang sau</button>
           </div>
         </div>
       </div>
@@ -492,31 +430,17 @@ function CustomerOrderHistoryManagement() {
               flexDirection: 'column',
             }}
           >
-            <div style={{ padding: '1rem 1.1rem', borderBottom: '1px solid var(--cf-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+            <div style={{ padding: '1rem 1.1rem', borderBottom: '1px solid var(--cf-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
               <h5 style={{ margin: 0 }}>Chi tiết đơn hàng</h5>
               <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
-                <button
-                  className="cf-btn outline sm"
-                  onClick={() => handleNavigateDrawerOrder(-1)}
-                  disabled={detailDrawer.loading || !hasPrevDrawerOrder}
-                >
-                  Đơn trước
-                </button>
-                <button
-                  className="cf-btn outline sm"
-                  onClick={() => handleNavigateDrawerOrder(1)}
-                  disabled={detailDrawer.loading || !hasNextDrawerOrder}
-                >
-                  Đơn sau
-                </button>
+                <button className="cf-btn outline sm" onClick={() => handleNavigateDrawerOrder(-1)} disabled={detailDrawer.loading || !hasPrevDrawerOrder}>Đơn trước</button>
+                <button className="cf-btn outline sm" onClick={() => handleNavigateDrawerOrder(1)} disabled={detailDrawer.loading || !hasNextDrawerOrder}>Đơn sau</button>
                 <button className="cf-btn outline sm" onClick={handleCloseOrderDetail}>Đóng</button>
               </div>
             </div>
 
             <div style={{ padding: '1rem 1.1rem', overflowY: 'auto', flex: 1 }}>
-              {detailDrawer.loading && (
-                <div style={{ color: 'var(--cf-text-muted)' }}>Đang tải chi tiết đơn hàng...</div>
-              )}
+              {detailDrawer.loading && <div style={{ color: 'var(--cf-text-muted)' }}>Đang tải chi tiết đơn hàng...</div>}
 
               {!detailDrawer.loading && !detailDrawer.order && (
                 <div style={{ color: 'var(--cf-text-muted)' }}>Không có dữ liệu chi tiết đơn hàng.</div>
@@ -524,7 +448,7 @@ function CustomerOrderHistoryManagement() {
 
               {!detailDrawer.loading && detailDrawer.order && (
                 <>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.7rem', marginBottom: '0.9rem' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.7rem', marginBottom: '0.9rem' }}>
                     <div style={{ border: '1px solid var(--cf-border)', borderRadius: 10, padding: '0.65rem 0.75rem' }}>
                       <div style={{ fontSize: '0.78rem', color: 'var(--cf-text-muted)' }}>Mã đơn</div>
                       <div style={{ fontWeight: 700 }}>{detailDrawer.order.orderCode || `#${detailDrawer.order.id}`}</div>
@@ -532,11 +456,6 @@ function CustomerOrderHistoryManagement() {
                     <div style={{ border: '1px solid var(--cf-border)', borderRadius: 10, padding: '0.65rem 0.75rem' }}>
                       <div style={{ fontSize: '0.78rem', color: 'var(--cf-text-muted)' }}>Trạng thái</div>
                       <div style={{ fontWeight: 700 }}>{normalizeStatusLabel(detailDrawer.order.status)}</div>
-                    </div>
-                    <div style={{ border: '1px solid var(--cf-border)', borderRadius: 10, padding: '0.65rem 0.75rem' }}>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--cf-text-muted)' }}>Khách hàng</div>
-                      <div style={{ fontWeight: 700 }}>{detailDrawer.order.customerName || '—'}</div>
-                      <div style={{ color: 'var(--cf-text-muted)', fontSize: '0.8rem' }}>{detailDrawer.order.customerEmail || '—'}</div>
                     </div>
                     <div style={{ border: '1px solid var(--cf-border)', borderRadius: 10, padding: '0.65rem 0.75rem' }}>
                       <div style={{ fontSize: '0.78rem', color: 'var(--cf-text-muted)' }}>Tổng tiền</div>
@@ -595,8 +514,8 @@ function CustomerOrderHistoryManagement() {
           </div>
         </div>
       )}
-    </>
+    </div>
   )
 }
 
-export default CustomerOrderHistoryManagement
+export default CustomerOrderHistory

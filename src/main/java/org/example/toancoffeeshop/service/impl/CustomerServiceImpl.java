@@ -288,6 +288,23 @@ public class CustomerServiceImpl implements CustomerService {
         return toLoyaltyResponse(loyalty);
     }
 
+    @Override
+    @Transactional
+    public LoyaltyResponse updateLoyaltyTier(Long customerId, LoyaltyTier tier) {
+        if (tier == null) {
+            throw new BadRequestException("Loyalty tier is required");
+        }
+
+        findCustomer(customerId);
+
+        LoyaltyAccount loyalty = loyaltyAccountRepository.findByCustomerId(customerId)
+                .orElseThrow(() -> new ResourceNotFoundException("LoyaltyAccount", "customerId", customerId));
+
+        loyalty.setTier(tier);
+        LoyaltyAccount saved = loyaltyAccountRepository.save(loyalty);
+        return toLoyaltyResponse(saved);
+    }
+
     /**
      * Lấy thông tin điểm và hạng thành viên của chính khách hàng đang đăng nhập.
      */
