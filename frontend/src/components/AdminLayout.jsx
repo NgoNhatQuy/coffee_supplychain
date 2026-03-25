@@ -51,7 +51,8 @@ function AdminLayout({ children, title }) {
   }
 
   useEffect(() => {
-    setSidebarOpen(false)
+    const timer = window.setTimeout(() => setSidebarOpen(false), 0)
+    return () => window.clearTimeout(timer)
   }, [location.pathname])
 
   useEffect(() => {
@@ -131,9 +132,12 @@ function AdminLayout({ children, title }) {
             {isAdminOrManager && (
                 <>
                   <div className="sidebar-section-title">Quản trị</div>
-                  <Link to="/admin/users" className={`sidebar-link ${isActive('/admin/users')}`}>
-                    <LuUsers size={18} /> <span>Quản lý User</span>
-                  </Link>
+
+                  {isAdmin && (
+                    <Link to="/admin/users" className={`sidebar-link ${isActive('/admin/users')}`}>
+                      <LuUsers size={18} /> <span>Quản lý User</span>
+                    </Link>
+                  )}
 
                   {isAdmin && (
                       <Link to="/admin/roles" className={`sidebar-link ${isActive('/admin/roles')}`}>

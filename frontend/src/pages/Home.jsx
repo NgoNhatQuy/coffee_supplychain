@@ -29,8 +29,10 @@ function Home() {
   const [isLoadingActivity, setIsLoadingActivity] = useState(isAdmin)
 
   useEffect(() => {
+    let timer
+
     if (isAdmin) {
-      setIsLoadingStats(true)
+      timer = window.setTimeout(() => setIsLoadingStats(true), 0)
       Promise.all([getAllUsers(), getAllRoles()])
         .then(([users, roles]) => {
           const list = users || []
@@ -44,18 +46,28 @@ function Home() {
         .catch(() => {})
         .finally(() => setIsLoadingStats(false))
     } else {
-      setIsLoadingStats(false)
+      timer = window.setTimeout(() => setIsLoadingStats(false), 0)
+    }
+
+    return () => {
+      if (timer) window.clearTimeout(timer)
     }
   }, [isAdmin])
 
   useEffect(() => {
+    let timer
+
     if (!isAdmin) {
-      setActivityFeed([])
-      setIsLoadingActivity(false)
-      return
+      timer = window.setTimeout(() => {
+        setActivityFeed([])
+        setIsLoadingActivity(false)
+      }, 0)
+      return () => {
+        window.clearTimeout(timer)
+      }
     }
 
-    setIsLoadingActivity(true)
+    timer = window.setTimeout(() => setIsLoadingActivity(true), 0)
     pointsAdjustmentApi
       .getRecentPointsHistory({ page: 0, size: 5, sort: 'createdAt,desc' })
       .then((pageData) => {
@@ -74,6 +86,10 @@ function Home() {
         setActivityFeed([])
       })
       .finally(() => setIsLoadingActivity(false))
+
+    return () => {
+      window.clearTimeout(timer)
+    }
   }, [isAdmin])
 
   const safeUsers = stats.users || 0

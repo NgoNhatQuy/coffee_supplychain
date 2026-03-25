@@ -47,7 +47,7 @@ function AppRouter() {
             <Route
                 path="/admin/users"
                 element={
-                    <AdminRoute allowedRoles={['ROLE_ADMIN', 'ROLE_MANAGER']}>
+                    <AdminRoute allowedRoles={['ROLE_ADMIN']}>
                         <AdminLayout title="Quản lý thành viên">
                             <UserManagement />
                         </AdminLayout>
