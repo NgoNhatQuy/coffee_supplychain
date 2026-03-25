@@ -157,6 +157,27 @@
   flex: 1;
   padding: 0.75rem 0;
   overflow-y: auto;
+  max-height: calc(100vh - 320px);
+}
+
+/* Custom Scrollbar - Professional styling */
+.sidebar-nav::-webkit-scrollbar {
+  width: 6px;
+}
+
+.sidebar-nav::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 10px;
+}
+
+.sidebar-nav::-webkit-scrollbar-thumb {
+  background: rgba(188, 143, 143, 0.4);
+  border-radius: 10px;
+  transition: background 0.2s ease;
+}
+
+.sidebar-nav::-webkit-scrollbar-thumb:hover {
+  background: rgba(188, 143, 143, 0.7);
 }
 
 .sidebar-section-title {
@@ -200,15 +221,19 @@
 }
 
 .sidebar-footer {
-  padding: 1rem 1.5rem;
+  flex: 1;
   border-top: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
 }
 
 .sidebar-logout-btn {
   width: 100%;
-  padding: 0.6rem;
+  padding: 0.75rem 1rem;
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 8px;
+  border-radius: 6px;
   background: transparent;
   color: var(--cf-sidebar-text);
   font-size: 0.85rem;
@@ -218,7 +243,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
+  gap: 0.6rem;
 }
 
 .sidebar-logout-btn:hover {
