@@ -1,14 +1,21 @@
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import Login from '../pages/Login'
 import Home from '../pages/Home'
 import UserHome from '../pages/UserHome'
 import Cart from '../pages/Cart'
+import Checkout from '../pages/Checkout'
 import Profile from '../pages/Profile'
+import MyLoyalty from '../pages/MyLoyalty'
+import CategoryList from '../pages/CategoryList'
+import ProductList from '../pages/ProductList'
+import ProductDetail from '../pages/ProductDetail'
+import ProductForm from '../pages/ProductForm'
 import UserManagement from '../pages/admin/UserManagement'
 import RoleManagement from '../pages/admin/RoleManagement'
 import ResetPassword from '../pages/ResetPassword'
 import VerifyEmail from '../pages/VerifyEmail'
 import CustomerOrderHistory from '../pages/CustomerOrderHistory'
+import CustomerPointsAdjustment from '../pages/admin/CustomerPointsAdjustment'
 import ProtectedRoute from '../components/ProtectedRoute'
 import AdminRoute from '../components/AdminRoute'
 import AdminLayout from '../components/AdminLayout'
@@ -54,6 +61,19 @@ function AppRouter() {
         }
       />
       <Route
+        path="/my-loyalty"
+        element={
+          <AdminRoute
+            allowedRoles={['ROLE_CUSTOMER', 'ROLE_USER']}
+            fallbackPath="/admin/customer-points-adjustment"
+          >
+            <AdminLayout title="Điểm loyalty">
+              <MyLoyalty />
+            </AdminLayout>
+          </AdminRoute>
+        }
+      />
+      <Route
         path="/admin/users"
         element={
           <AdminRoute>
@@ -84,11 +104,71 @@ function AppRouter() {
         }
       />
       <Route
-        path="/admin/promotions"
+        path="/admin/promotions"    
         element={
           <AdminRoute allowedRoles={['ROLE_ADMIN', 'ROLE_MANAGER']}>
             <AdminLayout title="Quản lý khuyến mãi">
               <PromotionManagement />
+            </AdminLayout>
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/customer-points-adjustment"
+        element={
+          <AdminRoute allowedRoles={['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF']}>
+            <AdminLayout title="Quản lý Loyalty">
+              <CustomerPointsAdjustment />
+            </AdminLayout>
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/categories"
+        element={
+          <AdminRoute allowedRoles={['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF']}>
+            <AdminLayout title="Quản lý danh mục">
+              <CategoryList />
+            </AdminLayout>
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/products"
+        element={
+          <AdminRoute allowedRoles={['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF']}>
+            <AdminLayout title="Quản lý sản phẩm">
+              <ProductList />
+            </AdminLayout>
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/products/create"
+        element={
+          <AdminRoute allowedRoles={['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF']}>
+            <AdminLayout title="Tạo sản phẩm">
+              <ProductForm />
+            </AdminLayout>
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/products/:id"
+        element={
+          <AdminRoute allowedRoles={['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF']}>
+            <AdminLayout title="Chi tiết sản phẩm">
+              <ProductDetail />
+            </AdminLayout>
+          </AdminRoute>
+        }
+      />
+      <Route
+        path="/admin/products/:id/edit"
+        element={
+          <AdminRoute allowedRoles={['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF']}>
+            <AdminLayout title="Chỉnh sửa sản phẩm">
+              <ProductForm />
             </AdminLayout>
           </AdminRoute>
         }
@@ -117,7 +197,16 @@ function AppRouter() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="/checkout"
+          element={
+            <ProtectedRoute>
+              <Checkout />
+            </ProtectedRoute>
+          }
+        />
       </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
 
     </Routes>
   )

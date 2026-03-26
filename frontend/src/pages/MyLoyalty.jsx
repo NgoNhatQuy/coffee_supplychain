@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { getMyLoyalty } from '../services/customerApi'
+import { getAuth } from '../services/authStorage'
 import PointsHistory from '../components/PointsHistory'
 import { LuBadgePercent, LuCircleDollarSign, LuCrown } from 'react-icons/lu'
 
@@ -45,11 +46,21 @@ const formatCurrency = (value) => {
 }
 
 function MyLoyalty() {
+  const auth = getAuth()
+  const roles = auth?.user?.roles || []
+  const canViewLoyalty = roles.some((role) => ['ROLE_CUSTOMER', 'ROLE_USER'].includes(role))
+
   const [loading, setLoading] = useState(true)
   const [loyalty, setLoyalty] = useState(null)
   const [message, setMessage] = useState({ text: '', type: '' })
 
   useEffect(() => {
+    if (!canViewLoyalty) {
+      setLoading(false)
+      setMessage({ text: '', type: '' })
+      return
+    }
+
     let active = true
 
     const loadMyLoyalty = async () => {
@@ -71,7 +82,7 @@ function MyLoyalty() {
     return () => {
       active = false
     }
-  }, [])
+  }, [canViewLoyalty])
 
   const tierCode = loyalty?.tier || 'BRONZE'
   const tierName = TIER_LABELS[tierCode] || loyalty?.tierDisplayName || tierCode
@@ -122,6 +133,10 @@ function MyLoyalty() {
       icon: <LuCircleDollarSign size={18} />,
     },
   ]
+
+  if (!canViewLoyalty) {
+    return null
+  }
 
   if (loading) {
     return <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--cf-text-muted)' }}>Đang tải thông tin tích điểm...</div>

@@ -12,7 +12,6 @@ function UserHome() {
 
   const [text, setText] = useState("");
   const [isHover, setIsHover] = useState(false);
-  const [addingToCart, setAddingToCart] = useState(false);
 
   const handleAddToCart = async (product) => {
     const auth = getAuth();
@@ -25,15 +24,12 @@ function UserHome() {
     }
 
     try {
-      setAddingToCart(true);
-      await cartApi.addToCart(product.id, 1);
+      await cartApi.addToCart(product, 1);
       alert(`Đã thêm "${product.name}" vào giỏ hàng!`);
     } catch (error) {
       console.error('Error adding to cart:', error);
       const errorMsg = error.message || 'Lỗi khi thêm vào giỏ hàng';
       alert(errorMsg);
-    } finally {
-      setAddingToCart(false);
     }
   }
 

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { searchCustomers } from '../../services/customerApi'
+import { searchRoleUsers } from '../../services/customerApi'
 import { getCustomerLoyalty } from '../../services/customerApi'
 import { pointsAdjustmentApi } from '../../services/loyaltyApi'
 import { LuSearch, LuSend, LuHistory, LuCrown } from 'react-icons/lu'
@@ -24,7 +24,7 @@ function CustomerPointsAdjustment() {
     const loadCustomers = useCallback(async () => {
         try {
             setLoading(true)
-            const data = await searchCustomers({ page: 0, size: 100 })
+            const data = await searchRoleUsers({ page: 0, size: 100 })
             setCustomers(data.content || [])
         } catch (err) {
             setMessageState({
@@ -62,11 +62,6 @@ function CustomerPointsAdjustment() {
                 setLoyaltyInfo(loyalty)
                 setCurrentPoints(loyalty.points || 0)
             } catch {
-                // Customer doesn't have loyalty account (admin/manager/staff)
-                setMessageState({ 
-                    text: `⚠️ Tài khoản "${customer.fullName}" không phải khách hàng thường`, 
-                    type: 'warning' 
-                })
                 setLoyaltyInfo(null)
                 setCurrentPoints(0)
                 return
