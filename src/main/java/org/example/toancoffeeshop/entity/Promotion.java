@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import lombok.*;
 import org.example.toancoffeeshop.enums.DiscountType;
+import org.example.toancoffeeshop.enums.PromotionStatus;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -49,7 +50,9 @@ public class Promotion {
     private LocalDateTime startDate;
     private LocalDateTime endDate;
 
-    private String status;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", length = 32)
+    private PromotionStatus status;
 
     @OneToMany(mappedBy = "promotion", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     @JsonManagedReference
