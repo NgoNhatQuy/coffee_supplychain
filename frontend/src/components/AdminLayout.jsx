@@ -17,6 +17,8 @@ import {
   LuBox,
   LuChevronsLeft,
   LuChevronsRight,
+  LuListOrdered,
+  LuUserPlus,
 } from "react-icons/lu";
 import "bootstrap-icons/font/bootstrap-icons.css";
 
@@ -140,11 +142,17 @@ function AdminLayout({ children, title }) {
                   to="/admin/customers"
                   className={`sidebar-link ${isActive("/admin/customers")}`}
                 >
-                  <LuUsers size={18} className="sidebar-link-icon" />{" "}
+                  <LuUserPlus size={18} className="sidebar-link-icon" />{" "}
                   <span className="sidebar-link-label">Quản lý khách hàng</span>
                 </Link>
               )}
-
+              <Link
+                to="/admin/customer-orders"
+                className={`sidebar-link ${isActive("/admin/customer-orders")}`}
+              >
+                <LuListOrdered size={18} className="sidebar-link-icon" />{" "}
+                <span className="sidebar-link-label">Quản lý đơn hàng</span>
+              </Link>
               <Link
                 to="/admin/customer-points-adjustment"
                 className={`sidebar-link ${isActive("/admin/customer-points-adjustment")}`}
@@ -184,7 +192,7 @@ function AdminLayout({ children, title }) {
                 to="/admin/products"
                 className={`sidebar-link ${isActive("/admin/products")}`}
               >
-                <LuBox size={18} className="sidebar-link-icon" />{" "}
+                <LuCoffee size={18} className="sidebar-link-icon" />{" "}
                 <span className="sidebar-link-label">Quản lý sản phẩm</span>
               </Link>
             </>

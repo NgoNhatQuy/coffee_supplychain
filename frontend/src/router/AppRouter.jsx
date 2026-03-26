@@ -52,7 +52,7 @@ function AppRouter() {
         element={
           <AdminRoute
             allowedRoles={['ROLE_CUSTOMER', 'ROLE_USER']}
-            fallbackPath="/admin/customer-orders"
+            fallbackPath="/customer-orders"
           >
             <AdminLayout title="Lịch sử đơn hàng">
               <CustomerOrderHistory />

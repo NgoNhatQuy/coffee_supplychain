@@ -390,11 +390,6 @@ function CustomerServiceManagement() {
     loadCustomerDetail(customer.id, customer)
   }
 
-  const handleViewCustomerLoyalty = (customer) => {
-    setSelectedCustomer(customer)
-    setSelectedCustomerLoyalty(customer.loyalty || null)
-    loadCustomerDetail(customer.id, customer)
-  }
 
   const handleCreateCustomer = async (e) => {
     e.preventDefault()
