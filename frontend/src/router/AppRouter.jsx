@@ -9,7 +9,6 @@ import VerifyEmail from '../pages/VerifyEmail'
 
 import UserManagement from '../pages/admin/UserManagement'
 import RoleManagement from '../pages/admin/RoleManagement'
-import CustomerOrderHistoryManagement from '../pages/admin/CustomerOrderHistoryManagement'
 import CustomerServiceManagement from '../pages/admin/CustomerServiceManagement'
 import CustomerPointsAdjustment from '../pages/admin/CustomerPointsAdjustment'
 
@@ -67,17 +66,6 @@ function AppRouter() {
             />
 
             {/* CUSTOMER */}
-            <Route
-                path="/admin/customer-orders"
-                element={
-                    <AdminRoute allowedRoles={['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF']}>
-                        <AdminLayout title="Lịch sử đơn hàng khách hàng">
-                            <CustomerOrderHistoryManagement />
-                        </AdminLayout>
-                    </AdminRoute>
-                }
-            />
-
             <Route
                 path="/admin/customers"
                 element={
@@ -173,8 +161,8 @@ function AppRouter() {
                 path="/my-orders"
                 element={
                     <AdminRoute
-                        allowedRoles={['ROLE_CUSTOMER', 'ROLE_USER']}
-                        fallbackPath="/admin/customer-orders"
+                        allowedRoles={['ROLE_USER']}
+                        fallbackPath="/admin/home"
                     >
                         <AdminLayout title="Lịch sử đơn hàng">
                             <CustomerOrderHistory />
@@ -188,7 +176,7 @@ function AppRouter() {
                 element={
                     <AdminRoute
                         allowedRoles={['ROLE_CUSTOMER', 'ROLE_USER']}
-                        fallbackPath="/admin/customer-orders"
+                        fallbackPath="/admin/home"
                     >
                         <AdminLayout title="Điểm tích lũy & hạng thành viên">
                             <MyLoyalty />

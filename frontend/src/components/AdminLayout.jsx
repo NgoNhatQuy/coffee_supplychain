@@ -26,6 +26,7 @@ function AdminLayout({ children, title }) {
   const isAdminOrManager = roles.some((r) => ['ROLE_ADMIN', 'ROLE_MANAGER'].includes(r))
   const isBackOffice = roles.some((r) => ['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF'].includes(r))
   const isCustomer = roles.some((r) => ['ROLE_CUSTOMER', 'ROLE_USER'].includes(r))
+  const isUser = roles.includes('ROLE_USER')
 
   const initials = (user.fullName || user.email || '?').charAt(0).toUpperCase()
 
@@ -102,10 +103,6 @@ function AdminLayout({ children, title }) {
               {isBackOffice && (
                 <>
                   <div className="sidebar-section-title">Khách hàng</div>
-                  <Link to="/admin/customer-orders" className={`sidebar-link ${isActive('/admin/customer-orders')}`}>
-                    <LuClipboardList size={18} className="sidebar-link-icon" /> <span className="sidebar-link-label">Lịch sử đơn hàng</span>
-                  </Link>
-
                   {isAdmin && (
                     <Link to="/admin/customers" className={`sidebar-link ${isActive('/admin/customers')}`}>
                       <LuUsers size={18} className="sidebar-link-icon" /> <span className="sidebar-link-label">Quản lý khách hàng</span>
@@ -156,15 +153,16 @@ function AdminLayout({ children, title }) {
               <LuSettings size={18} className="sidebar-link-icon" /> <span className="sidebar-link-label">Cài đặt tài khoản</span>
             </Link>
 
+            {isUser && (
+              <Link to="/my-orders" className={`sidebar-link ${isActive('/my-orders')}`}>
+                <LuClipboardList size={18} className="sidebar-link-icon" /> <span className="sidebar-link-label">Lịch sử đơn hàng</span>
+              </Link>
+            )}
+
             {isCustomer && (
-                <>
-                  <Link to="/my-orders" className={`sidebar-link ${isActive('/my-orders')}`}>
-                    <LuClipboardList size={18} className="sidebar-link-icon" /> <span className="sidebar-link-label">Lịch sử đơn hàng</span>
-                  </Link>
-                  <Link to="/my-loyalty" className={`sidebar-link ${isActive('/my-loyalty')}`}>
-                    <LuMedal size={18} className="sidebar-link-icon" /> <span className="sidebar-link-label">Điểm loyalty</span>
-                  </Link>
-                </>
+              <Link to="/my-loyalty" className={`sidebar-link ${isActive('/my-loyalty')}`}>
+                <LuMedal size={18} className="sidebar-link-icon" /> <span className="sidebar-link-label">Điểm loyalty</span>
+              </Link>
             )}
           </nav>
 
@@ -179,9 +177,7 @@ function AdminLayout({ children, title }) {
         <div className={`admin-main ${isSidebarCompact ? 'sidebar-compact' : ''}`}>
           <header className="admin-topbar">
             <div className="topbar-actions">
-              <button className="topbar-btn" onClick={() => setSidebarOpen(!sidebarOpen)}>
-                <LuMenu size={22} />
-              </button>
+
 
               <button className="topbar-btn" onClick={toggleSidebarCompact}>
                 {isSidebarCompact ? <LuChevronsRight /> : <LuChevronsLeft />}
