@@ -23,6 +23,7 @@ import {
   comparePromotions,
 } from '../../services/engagementApi'
 import { getSegments } from '../../services/customerApi'
+import api from '../../services/api'
 import { getAuth } from '../../services/authStorage'
 
 function PromotionManagement() {
@@ -31,10 +32,16 @@ function PromotionManagement() {
 
   const [message, setMessage] = useState({ text: '', type: '' })
   const [promotionsPage, setPromotionsPage] = useState(null)
+  const [totalActive, setTotalActive] = useState(0)
   const [promotionQuery, setPromotionQuery] = useState({ status: '', type: '', sortBy: 'created_at', sortDir: 'desc', page: 0, size: 10 })
   const [loading, setLoading] = useState(false)
 
   const [segmentsPage, setSegmentsPage] = useState(null)
+
+  const [productOptions, setProductOptions] = useState([])
+  const [categoryOptions, setCategoryOptions] = useState([])
+  const [selectedProductIds, setSelectedProductIds] = useState([])
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState([])
 
   const [showCreate, setShowCreate] = useState(false)
   const [creating, setCreating] = useState(false)
@@ -130,6 +137,35 @@ function PromotionManagement() {
   const setError = (err, fallback) => {
     setMessage({ text: err.response?.data?.message || fallback, type: 'danger' })
   }
+
+  const fetchProducts = useCallback(async () => {
+    try {
+      const response = await api.get('/api/products/active')
+      const products = Array.isArray(response.data?.data ? response.data.data : response.data)
+        ? (response.data?.data || response.data)
+        : []
+      setProductOptions(products)
+    } catch (err) {
+      setError(err, 'Không thể tải danh sách sản phẩm')
+    }
+  }, [])
+
+  const fetchCategories = useCallback(async () => {
+    try {
+      const response = await api.get('/api/categories/active')
+      const categories = Array.isArray(response.data?.data ? response.data.data : response.data)
+        ? (response.data?.data || response.data)
+        : []
+      setCategoryOptions(categories)
+    } catch (err) {
+      setError(err, 'Không thể tải danh sách danh mục')
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchProducts()
+    fetchCategories()
+  }, [fetchProducts, fetchCategories])
 
   // Validation functions
   const validatePromotionForm = (form) => {
@@ -334,15 +370,23 @@ function PromotionManagement() {
     async (page = 0) => {
       setLoading(true)
       try {
-        const data = await getPromotions({
-          page,
-          size: promotionQuery.size,
-          status: promotionQuery.status || undefined,
-          type: promotionQuery.type || undefined,
-          sortBy: promotionQuery.sortBy,
-          sortDir: promotionQuery.sortDir,
-        })
+        const [data, activePromotions] = await Promise.all([
+          getPromotions({
+            page,
+            size: promotionQuery.size,
+            status: promotionQuery.status || undefined,
+            type: promotionQuery.type || undefined,
+            sortBy: promotionQuery.sortBy,
+            sortDir: promotionQuery.sortDir,
+          }),
+          getPromotions({
+            page: 0,
+            size: 1,
+            status: 'ACTIVE',
+          }),
+        ])
         setPromotionsPage(data)
+        setTotalActive(Number(activePromotions?.totalElements ?? 0))
       } catch (err) {
         setError(err, 'Không thể tải danh sách promotion.')
       } finally {
@@ -411,6 +455,8 @@ function PromotionManagement() {
       endDate: '',
       status: 'DRAFT',
     })
+    setSelectedProductIds([])
+    setSelectedCategoryIds([])
     setCreateError('')
     setShowCreate(true)
   }
@@ -432,8 +478,8 @@ function PromotionManagement() {
         maxQuantity: createForm.maxQuantity ? Number(createForm.maxQuantity) : null,
         minOrderAmount: createForm.minOrderAmount ? Number(createForm.minOrderAmount) : null,
         minQuantity: createForm.minQuantity ? Number(createForm.minQuantity) : null,
-        applicableCategoryIds: createForm.applicableCategoryIds || null,
-        applicableProductIds: createForm.applicableProductIds || null,
+        applicableCategoryIds: selectedCategoryIds.length ? selectedCategoryIds.join(',') : null,
+        applicableProductIds: selectedProductIds.length ? selectedProductIds.join(',') : null,
         maxUsesPerCustomer: createForm.maxUsesPerCustomer ? Number(createForm.maxUsesPerCustomer) : null,
         maxDiscountAmount: createForm.maxDiscountAmount ? Number(createForm.maxDiscountAmount) : null,
         startDate: createForm.startDate || null,
@@ -452,11 +498,19 @@ function PromotionManagement() {
   }
 
   const openEdit = (promo) => {
+    const parseIds = (value) =>
+      String(value || '')
+        .split(',')
+        .map((v) => v.trim())
+        .filter(Boolean)
+
     setEditForm({
       ...promo,
       startDate: toDateTimeLocalInput(promo?.startDate),
       endDate: toDateTimeLocalInput(promo?.endDate),
     })
+    setSelectedProductIds(parseIds(promo?.applicableProductIds))
+    setSelectedCategoryIds(parseIds(promo?.applicableCategoryIds))
     setEditError('')
     setShowEdit(true)
   }
@@ -479,8 +533,8 @@ function PromotionManagement() {
         maxQuantity: editForm.maxQuantity ? Number(editForm.maxQuantity) : null,
         minOrderAmount: editForm.minOrderAmount ? Number(editForm.minOrderAmount) : null,
         minQuantity: editForm.minQuantity ? Number(editForm.minQuantity) : null,
-        applicableCategoryIds: editForm.applicableCategoryIds || null,
-        applicableProductIds: editForm.applicableProductIds || null,
+        applicableCategoryIds: selectedCategoryIds.length ? selectedCategoryIds.join(',') : null,
+        applicableProductIds: selectedProductIds.length ? selectedProductIds.join(',') : null,
         maxUsesPerCustomer: editForm.maxUsesPerCustomer ? Number(editForm.maxUsesPerCustomer) : null,
         maxDiscountAmount: editForm.maxDiscountAmount ? Number(editForm.maxDiscountAmount) : null,
         startDate: editForm.startDate || null,
@@ -672,8 +726,6 @@ function PromotionManagement() {
   const promotions = promotionsPage?.content || []
   const segments = segmentsPage?.content || []
   const coupons = couponsPage?.content || []
-
-  const totalActive = (promotions.filter((p) => p.status === 'ACTIVE') || []).length
   const PROMO_STATUSES = ['', 'DRAFT', 'SCHEDULED', 'ACTIVE', 'INACTIVE', 'EXPIRED', 'DELETED']
   const PROMO_STATUSES_MUTABLE = ['DRAFT', 'SCHEDULED', 'ACTIVE', 'INACTIVE', 'EXPIRED']
   const PROMO_TYPES = ['', 'PERCENTAGE_DISCOUNT', 'FIXED_DISCOUNT', 'BUY_X_GET_Y', 'FREE_SHIPPING', 'BUNDLE']
@@ -1402,12 +1454,44 @@ function PromotionManagement() {
                   <input className="cf-input" type="number" min={0} step="0.01" placeholder={String(defaultValueByType(createForm.discountType))} value={createForm.discountValue} onChange={(e) => setCreateForm({ ...createForm, discountValue: e.target.value })} />
                 </div>
                 <div className="cf-form-group">
-                  <label className="cf-form-label">ID sản phẩm áp dụng</label>
-                  <input className="cf-input" placeholder="ID sản phẩm áp dụng giảm giá Ví dụ: 101,102,108" value={createForm.applicableProductIds} onChange={(e) => setCreateForm({ ...createForm, applicableProductIds: e.target.value })} />
+                  <label className="cf-form-label">Sản phẩm áp dụng</label>
+                  <select
+                    className="cf-select"
+                    multiple
+                    size={4}
+                    value={selectedProductIds}
+                    onChange={(e) => setSelectedProductIds(Array.from(e.target.selectedOptions, (opt) => opt.value))}
+                    style={{ width: '100%', minHeight: '7rem', maxHeight: '10rem' }}
+                  >
+                    {productOptions.map((product) => (
+                      <option key={product.id} value={product.id}>
+                        {product.name || `#${product.id}`}
+                      </option>
+                    ))}
+                  </select>
+                  <small style={{ color: 'var(--cf-text-muted)' }}>
+                    Chọn một hoặc nhiều sản phẩm; để trống = áp dụng cho tất cả sản phẩm.
+                  </small>
                 </div>
                 <div className="cf-form-group">
-                  <label className="cf-form-label">ID danh mục áp dụng</label>
-                  <input className="cf-input" placeholder="ID loại sản phẩm áp dụng giảm giá Ví dụ: 10,11" value={createForm.applicableCategoryIds} onChange={(e) => setCreateForm({ ...createForm, applicableCategoryIds: e.target.value })} />
+                  <label className="cf-form-label">Danh mục áp dụng</label>
+                  <select
+                    className="cf-select"
+                    multiple
+                    size={4}
+                    value={selectedCategoryIds}
+                    onChange={(e) => setSelectedCategoryIds(Array.from(e.target.selectedOptions, (opt) => opt.value))}
+                    style={{ width: '100%', minHeight: '7rem', maxHeight: '10rem' }}
+                  >
+                    {categoryOptions.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name || `#${category.id}`}
+                      </option>
+                    ))}
+                  </select>
+                  <small style={{ color: 'var(--cf-text-muted)' }}>
+                    Chọn một hoặc nhiều danh mục; để trống = áp dụng cho tất cả danh mục.
+                  </small>
                 </div>
                 <div className="cf-form-group">
                   <label className="cf-form-label">Ngày bắt đầu <span style={{ color: '#dc2626' }}>*</span></label>
@@ -1512,12 +1596,46 @@ function PromotionManagement() {
                   <input className="cf-input" type="number" min={0} step="0.01" placeholder={String(defaultValueByType(editForm.discountType))} disabled={(editForm.status || '').toUpperCase() === 'ACTIVE'} value={editForm.discountValue ?? ''} onChange={(e) => setEditForm({ ...editForm, discountValue: e.target.value })} />
                 </div>
                 <div className="cf-form-group">
-                  <label className="cf-form-label">ID sản phẩm áp dụng</label>
-                  <input className="cf-input" placeholder="ID sản phẩm áp dụng giảm giá" disabled={(editForm.status || '').toUpperCase() === 'ACTIVE'} value={editForm.applicableProductIds || ''} onChange={(e) => setEditForm({ ...editForm, applicableProductIds: e.target.value })} />
+                  <label className="cf-form-label">Sản phẩm áp dụng</label>
+                  <select
+                    className="cf-select"
+                    multiple
+                    size={4}
+                    value={selectedProductIds}
+                    onChange={(e) => setSelectedProductIds(Array.from(e.target.selectedOptions, (opt) => opt.value))}
+                    disabled={(editForm.status || '').toUpperCase() === 'ACTIVE'}
+                    style={{ width: '100%', minHeight: '7rem', maxHeight: '10rem' }}
+                  >
+                    {productOptions.map((product) => (
+                      <option key={product.id} value={product.id}>
+                        {product.name || `#${product.id}`}
+                      </option>
+                    ))}
+                  </select>
+                  <small style={{ color: 'var(--cf-text-muted)' }}>
+                    Chọn một hoặc nhiều sản phẩm; để trống = áp dụng cho tất cả sản phẩm.
+                  </small>
                 </div>
                 <div className="cf-form-group">
-                  <label className="cf-form-label">ID danh mục áp dụng</label>
-                  <input className="cf-input" placeholder="ID loại sản phẩm giảm giá " disabled={(editForm.status || '').toUpperCase() === 'ACTIVE'} value={editForm.applicableCategoryIds || ''} onChange={(e) => setEditForm({ ...editForm, applicableCategoryIds: e.target.value })} />
+                  <label className="cf-form-label">Danh mục áp dụng</label>
+                  <select
+                    className="cf-select"
+                    multiple
+                    size={4}
+                    value={selectedCategoryIds}
+                    onChange={(e) => setSelectedCategoryIds(Array.from(e.target.selectedOptions, (opt) => opt.value))}
+                    disabled={(editForm.status || '').toUpperCase() === 'ACTIVE'}
+                    style={{ width: '100%', minHeight: '7rem', maxHeight: '10rem' }}
+                  >
+                    {categoryOptions.map((category) => (
+                      <option key={category.id} value={category.id}>
+                        {category.name || `#${category.id}`}
+                      </option>
+                    ))}
+                  </select>
+                  <small style={{ color: 'var(--cf-text-muted)' }}>
+                    Chọn một hoặc nhiều danh mục; để trống = áp dụng cho tất cả danh mục.
+                  </small>
                 </div>
                 <div className="cf-form-group">
                   <label className="cf-form-label">Ngày bắt đầu <span style={{ color: '#dc2626' }}>*</span></label>

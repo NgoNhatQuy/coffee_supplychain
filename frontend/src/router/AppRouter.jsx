@@ -84,6 +84,16 @@ function AppRouter() {
         }
       />
       <Route
+        path="/admin/promotions"
+        element={
+          <AdminRoute allowedRoles={['ROLE_ADMIN', 'ROLE_MANAGER']}>
+            <AdminLayout title="Quản lý khuyến mãi">
+              <PromotionManagement />
+            </AdminLayout>
+          </AdminRoute>
+        }
+      />
+      <Route
         path="/admin/customers"
         element={
           <AdminRoute allowedRoles={['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF']}>
@@ -93,17 +103,6 @@ function AppRouter() {
           </AdminRoute>
         }
       />
-      <Route
-        path="/admin/promotions"
-        element={
-          <AdminRoute>
-            <AdminLayout title="Dịch Vụ Kết Nối Khách Hàng">
-              <PromotionManagement />
-            </AdminLayout>
-          </AdminRoute>
-        }
-      />
-
       <Route element={<UserLayout />}>
         <Route path="/login" element={<Login />} />
         <Route path="/verify-email" element={<VerifyEmail />} />
