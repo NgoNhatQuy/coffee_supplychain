@@ -11,6 +11,7 @@ import UserManagement from '../pages/admin/UserManagement'
 import RoleManagement from '../pages/admin/RoleManagement'
 import CustomerServiceManagement from '../pages/admin/CustomerServiceManagement'
 import CustomerPointsAdjustment from '../pages/admin/CustomerPointsAdjustment'
+import PromotionManagement from '../pages/admin/PromotionManagement'
 
 import CustomerOrderHistory from '../pages/CustomerOrderHistory'
 import MyLoyalty from '../pages/MyLoyalty'
@@ -76,7 +77,16 @@ function AppRouter() {
                     </AdminRoute>
                 }
             />
-
+            <Route
+                                path="/admin/promotions"
+                                element={
+                                        <AdminRoute allowedRoles={['ROLE_ADMIN', 'ROLE_MANAGER', 'ROLE_STAFF']}>
+                                                <AdminLayout title="Dịch Vụ Kết Nối Khách Hàng">
+                                                        <PromotionManagement />
+                                                </AdminLayout>
+                                        </AdminRoute>
+                                }
+                        />
             <Route
                 path="/admin/customer-points-adjustment"
                 element={
@@ -183,7 +193,9 @@ function AppRouter() {
                         </AdminLayout>
                     </AdminRoute>
                 }
+                
             />
+            
 
             {/* ================= PUBLIC ================= */}
 
