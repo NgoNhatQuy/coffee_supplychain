@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.example.toancoffeeshop.dto.request.PromotionRequest;
 import org.example.toancoffeeshop.entity.Promotion;
 import org.example.toancoffeeshop.enums.DiscountType;
+import org.example.toancoffeeshop.enums.PromotionStatus;
 import org.example.toancoffeeshop.exception.BadRequestException;
 import org.example.toancoffeeshop.exception.ResourceNotFoundException;
 import org.example.toancoffeeshop.repository.CouponRepository;
@@ -38,10 +39,29 @@ public class PromotionServiceImpl implements PromotionService {
         promotion.setCurrentQuantity(0);
         promotion.setCreatedAt(LocalDateTime.now());
         if (promotion.getStatus() == null) {
-            promotion.setStatus("DRAFT");
+            promotion.setStatus(PromotionStatus.DRAFT);
         }
         validatePromotion(promotion);
         return promotionRepository.save(promotion);
+    }
+
+    // Helper method to auto-calculate status based on dates
+    private PromotionStatus calculatePromotionStatus(Promotion promotion) {
+        if (promotion.getStatus() == PromotionStatus.DELETED || promotion.getStatus() == PromotionStatus.INACTIVE) {
+            return promotion.getStatus();
+        }
+        
+        LocalDateTime now = LocalDateTime.now();
+        if (promotion.getStartDate() != null && now.isBefore(promotion.getStartDate())) {
+            return PromotionStatus.SCHEDULED;
+        }
+        if (promotion.getEndDate() != null && now.isAfter(promotion.getEndDate())) {
+            return PromotionStatus.EXPIRED;
+        }
+        if (promotion.getStatus() == PromotionStatus.ACTIVE) {
+            return PromotionStatus.ACTIVE;
+        }
+        return PromotionStatus.DRAFT;
     }
 
     private void validatePromotion(Promotion promotion) {
@@ -63,7 +83,17 @@ public class PromotionServiceImpl implements PromotionService {
                 // Ignore invalid type
             }
         }
-        return promotionRepository.findAllByStatusAndType(status, discountType, pageable);
+        
+        PromotionStatus promotionStatus = null;
+        if (status != null && !status.isEmpty()) {
+            try {
+                promotionStatus = PromotionStatus.valueOf(status);
+            } catch (IllegalArgumentException e) {
+                // Ignore invalid status
+            }
+        }
+        
+        return promotionRepository.findAllByStatusAndType(promotionStatus, discountType, pageable);
     }
 
     @Override
@@ -74,9 +104,9 @@ public class PromotionServiceImpl implements PromotionService {
     @Override
     public Promotion updatePromotion(Long id, PromotionRequest request) {
         Promotion promotion = getPromotionById(id);
-        String previousStatus = promotion.getStatus();
+        PromotionStatus previousStatus = promotion.getStatus();
 
-        if ("ACTIVE".equals(promotion.getStatus())) {
+        if (PromotionStatus.ACTIVE.equals(promotion.getStatus())) {
             if (request.getEndDate() != null) {
                 if (request.getEndDate().isBefore(promotion.getEndDate())) {
                      throw new BadRequestException("Cannot shorten end date of active promotion");
@@ -101,7 +131,7 @@ public class PromotionServiceImpl implements PromotionService {
         if (request.getStatus() != null) promotion.setStatus(request.getStatus());
 
         // If status is moved to ACTIVE via update, make it effective immediately.
-        if (!"ACTIVE".equalsIgnoreCase(previousStatus) && "ACTIVE".equalsIgnoreCase(promotion.getStatus())) {
+        if (previousStatus != PromotionStatus.ACTIVE && PromotionStatus.ACTIVE.equals(promotion.getStatus())) {
             LocalDateTime now = LocalDateTime.now();
             if (promotion.getEndDate() != null && now.isAfter(promotion.getEndDate())) {
                 throw new BadRequestException("Cannot activate promotion that already ended");
@@ -118,10 +148,10 @@ public class PromotionServiceImpl implements PromotionService {
     @Override
     public void deletePromotion(Long id) {
         Promotion promotion = getPromotionById(id);
-        if ("ACTIVE".equals(promotion.getStatus())) {
+        if (PromotionStatus.ACTIVE.equals(promotion.getStatus())) {
             throw new BadRequestException("Cannot delete active promotion");
         }
-        promotion.setStatus("DELETED");
+        promotion.setStatus(PromotionStatus.DELETED);
         promotionRepository.save(promotion);
     }
 
@@ -139,14 +169,14 @@ public class PromotionServiceImpl implements PromotionService {
             promotion.setStartDate(now);
         }
 
-        promotion.setStatus("ACTIVE");
+        promotion.setStatus(PromotionStatus.ACTIVE);
         promotionRepository.save(promotion);
     }
 
     @Override
     public void deactivatePromotion(Long id) {
         Promotion promotion = getPromotionById(id);
-        promotion.setStatus("INACTIVE");
+        promotion.setStatus(PromotionStatus.INACTIVE);
         promotionRepository.save(promotion);
     }
 

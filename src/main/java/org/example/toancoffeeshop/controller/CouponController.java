@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.example.toancoffeeshop.entity.Coupon;
 import org.example.toancoffeeshop.entity.Customer;
 import org.example.toancoffeeshop.entity.Promotion;
+import org.example.toancoffeeshop.enums.PromotionStatus;
 import org.example.toancoffeeshop.enums.SegmentType;
 import org.example.toancoffeeshop.exception.BadRequestException;
 import org.example.toancoffeeshop.exception.ConflictException;
@@ -201,7 +202,7 @@ public class CouponController {
         }
 
         LocalDateTime now = LocalDateTime.now();
-        boolean promotionActiveByStatus = "ACTIVE".equalsIgnoreCase(promotion.getStatus());
+        boolean promotionActiveByStatus = PromotionStatus.ACTIVE.equals(promotion.getStatus());
         if (!promotionActiveByStatus && promotion.getStartDate() != null && now.isBefore(promotion.getStartDate())) {
             throw new BadRequestException("Promotion not started");
         }

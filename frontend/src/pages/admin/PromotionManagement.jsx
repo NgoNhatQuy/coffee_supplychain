@@ -252,7 +252,8 @@ function PromotionManagement() {
   }
 
   const getPromotionStatusLabel = (status) => {
-    switch ((status || '').toUpperCase()) {
+    const statusStr = (status || '').toUpperCase().trim()
+    switch (statusStr) {
       case 'DRAFT':
         return 'Nháp'
       case 'SCHEDULED':
@@ -266,7 +267,7 @@ function PromotionManagement() {
       case 'DELETED':
         return 'Đã xóa'
       default:
-        return status || '-'
+        return statusStr || '-'
     }
   }
 

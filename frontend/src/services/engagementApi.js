@@ -99,6 +99,11 @@ export const removeTargetSegment = async (promotionId, segmentId) => {
   return data
 }
 
+export const getPromotionPreviewReach = async (promotionId) => {
+  const { data } = await api.get(`/api/promotions/${promotionId}/preview-reach`)
+  return data
+}
+
 export const getPromotionAnalytics = async (id, format) => {
   const { data } = await api.get(`/api/promotions/${id}/analytics`, {
     params: { format },

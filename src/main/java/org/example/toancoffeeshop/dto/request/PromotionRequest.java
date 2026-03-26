@@ -3,6 +3,7 @@ package org.example.toancoffeeshop.dto.request;
 import com.fasterxml.jackson.annotation.JsonAlias;
 import lombok.Data;
 import org.example.toancoffeeshop.enums.DiscountType;
+import org.example.toancoffeeshop.enums.PromotionStatus;
 
 import java.time.LocalDateTime;
 
@@ -45,5 +46,5 @@ public class PromotionRequest {
     private Double maxDiscountAmount;
 
     @JsonAlias("status")
-    private String status;
+    private PromotionStatus status;
 }
