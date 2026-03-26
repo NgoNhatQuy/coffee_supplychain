@@ -159,12 +159,12 @@ function AdminLayout({ children, title }) {
               <Link
                 to="/admin/promotions"
                 className={`sidebar-link ${isActive("/admin/promotions")}`}
+                
                 onClick={closeSidebar}
               >
-                <span className="sidebar-link-icon">
-                  <LuBell size={18} />
-                </span>
-                Ưu Đãi & Quà Tặng
+                <LuBell size={18} className="sidebar-link-icon" />{" "}
+                <span className="sidebar-link-label">Ưu Đãi & Quà Tặng</span>
+                
               </Link>
             </>
           )}
