@@ -3,6 +3,7 @@ package org.example.toancoffeeshop.entity;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
@@ -23,20 +24,24 @@ public class Ingredient {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+
+    @Builder.Default
     @Column(nullable = false)
     private String unit = "g";
 
-    @Column(name = "cost_per_unit")
-    private Double costPerUnit = 0.0;
+    @Column(name = "cost_per_unit", precision = 10, scale = 2, nullable = false)
+    private BigDecimal costPerUnit;
 
+    @Builder.Default
     @Column(name = "is_active")
     private Boolean isActive = true;
 
     @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt = LocalDateTime.now();
+    private LocalDateTime createdAt;
+
 
     @Column(name = "updated_at")
-    private LocalDateTime updatedAt = LocalDateTime.now();
+    private LocalDateTime updatedAt;
 
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;

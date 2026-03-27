@@ -2,6 +2,7 @@ package org.example.toancoffeeshop.dto.response;
 
 import lombok.*;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,7 +21,7 @@ public class ProductResponse {
     private Boolean isAvailable;
     private Integer preparationTime;
     private String status;
-    private Double totalIngredientCost;
+    private BigDecimal totalIngredientCost;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     @Builder.Default

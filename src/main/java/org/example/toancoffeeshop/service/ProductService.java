@@ -7,6 +7,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
 import java.util.List;
+import java.util.Map;
 
 public interface ProductService {
     ProductResponse createProduct(CreateProductRequest request);
@@ -30,7 +31,9 @@ public interface ProductService {
 
     void removeIngredient(String productId, String ingredientId);
 
-    List<ProductIngredientResponse> getProductIngredients(String productId);
+//    List<ProductIngredientResponse> getProductIngredients(String productId);
+
+    Map<String, Object> getProductIngredients(String productId);
 
     void assignCategory(String productId, AssignCategoryRequest request);
 
